@@ -1,12 +1,11 @@
 <!DOCTYPE html>
-<!-- P4CAN-v1:1798028296:06VLREtcbGfv7P5jnfp87gn6v64YbuV8K/MbiVnUU2PIcTShqcKN6m7wJ6auVW+amrMUW9ax5hxs5A86G9njBQ== -->
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="web-build" content="1798028296">
-<meta name="web-version" content="1.0.1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-ugwiBX49TumJ/HcvbFJ3XRcEldBujVFIWGWzG39OoaQ='; base-uri 'none'; form-action 'none'">
-<meta id="uiVersion" name="ui-version" content="1c941243f5281be2">
+<meta name="web-build" content="1798041197">
+<meta name="web-version" content="1.0.2">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-xXPFtQRu2eHYbiZm43WA8W6NBo68YJSUBVPxdF9SHxI='; base-uri 'none'; form-action 'none'">
+<meta id="uiVersion" name="ui-version" content="b8ab622a4f35ba84">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -161,13 +160,6 @@ button,input,select{font:inherit;color:inherit}
 .sponsorText strong{display:block;font-size:18px;line-height:1.4}
 .sponsorText small{display:block;margin-top:6px;font-size:13px;line-height:1.5}
 .sponsorArrow{flex-shrink:0;font-size:26px}
-/* 三路 CAN 标题行：宽屏一行（标题左、接线标签+引脚编辑右），窄屏自动折行，
-   标题独占一行，标签和按钮落到下一行右侧，避免把「三路 CAN」挤成两行。 */
-.cardHead.busHead{flex-wrap:wrap;row-gap:8px}
-.busHead .busTitle{flex:1 1 130px;min-width:0}
-.busHead .busTitle h2{white-space:nowrap}
-.busHead .busTitle .sub{white-space:nowrap}
-.busHead .busCtl{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:0 0 auto;margin-left:auto}
 
 .tag{
   flex:0 0 auto;font-size:10.5px;font-weight:550;color:var(--muted);
@@ -200,6 +192,8 @@ button,input,select{font:inherit;color:inherit}
 #speedV{color:#35353d}
 :root[data-theme="dark"] #speedV{color:#dedee5}
 .vehicleDetails{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
+.vehicleDetails:has(> .stat[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+.vehicleDetails .stat[hidden]{display:none}
 .vehicleDetails .stat{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:12px 4px}
 .vehicleDetails .stat:first-child{grid-column:1/-1}
 .vehicleDetails .stat b{font-size:26px}
@@ -366,13 +360,6 @@ button:not(.sw).press-pop{animation:btnPop .3s cubic-bezier(.2,.8,.3,1)}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--muted2);box-shadow:0 0 0 3px rgba(120,120,128,.10)}
 .dot.ok{background:var(--green);box-shadow:0 0 0 3px rgba(48,209,88,.14),0 0 10px rgba(48,209,88,.28)}
 .dot.warn{background:var(--amber);box-shadow:0 0 0 3px rgba(245,159,0,.14)}
-.busrow{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;
-  padding:11px 0;border-bottom:1px solid var(--hair);font-size:13px;position:relative;z-index:1;
-}
-.busrow:last-child{border-bottom:0}
-.busrow .nm{display:flex;align-items:center;gap:9px;font-weight:500}
-.busrow .val{color:var(--muted);font-size:11px;text-align:right;font-variant-numeric:tabular-nums}
 
 /* ---------- EAP 状态条 ---------- */
 .eapState{
@@ -1012,9 +999,9 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
         <span class="tag warn" id="onlineTag">等待读取</span>
       </div>
       <div class="vehicleDash">
-        <div class="vehicleSpeed"><b id="speedV">—</b><span>车速 km/h</span></div>
+        <div class="vehicleSpeed"><b id="speedV">0</b><span>车速 km/h</span></div>
         <div class="vehicleDetails">
-          <div class="stat"><b id="gearV">—</b><span>挡位</span></div>
+          <div class="stat" hidden><b id="gearV">—</b><span>挡位</span></div>
           <div class="stat"><b id="socV">—</b><span>电量 %</span></div>
           <div class="stat"><b id="rangeV">—</b><span>续航 km</span></div>
         </div>
@@ -1026,17 +1013,11 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
     <div class="card">
       <div class="cardHead"><h2>轮胎压力</h2><span class="tag">bar</span></div>
       <div class="grid">
+        <div class="stat"><b id="barRL">—</b><span>左后</span></div>
         <div class="stat"><b id="barFL">—</b><span>左前</span></div>
         <div class="stat"><b id="barFR">—</b><span>右前</span></div>
-        <div class="stat"><b id="barRL">—</b><span>左后</span></div>
         <div class="stat"><b id="barRR">—</b><span>右后</span></div>
       </div>
-    </div>
-    <div class="card">
-      <div class="cardHead busHead"><div class="busTitle"><h2><i class="ci" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 7.4h18.4M2.8 12h18.4M2.8 16.6h18.4"/><circle cx="7.6" cy="7.4" r="1.5" fill="currentColor" stroke="none"/><circle cx="16.4" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7.6" cy="16.6" r="1.5" fill="currentColor" stroke="none"/></svg></i>三路 CAN</h2><p class="sub">每路 500 kbit/s</p></div><div class="busCtl"><button class="btn primary" id="busPinEdit" type="button" style="margin-left:2px;white-space:nowrap;padding:6px 13px;font-size:12px;flex:0 0 auto">引脚编辑</button><span class="tag" id="busPinTag" style="font-size:10.5px;padding:4px 10px">当前引脚 —</span></div></div>
-      <div class="busrow"><span class="nm"><i class="dot" id="bus1Dot"></i>车身 CAN</span><span class="val" id="bus1Val">等待中 · —</span></div>
-      <div class="busrow"><span class="nm"><i class="dot" id="bus2Dot"></i>底盘 CAN</span><span class="val" id="bus2Val">等待中 · —</span></div>
-      <div class="busrow"><span class="nm"><i class="dot" id="bus3Dot"></i>扩展 CAN</span><span class="val" id="bus3Val">等待中 · —</span></div>
     </div>
     <div class="card" id="batteryCard">
       <div class="cardHead"><div><h2><i class="ci g" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="7.4" width="16" height="9.2" rx="2.4"/><path d="M21.4 10.6v2.8"/><path d="M6 10.8v2.4M9.4 10.8v2.4"/></svg></i>电池健康</h2><p class="sub">当前满电容量 · 初始值自动匹配</p></div><button type="button" class="tag" aria-label="查看电池详情">详情 ›</button></div>
@@ -1128,6 +1109,20 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
         <div class="lbl">红灯停车<span class="hint">仅在 AP 下，根据原车识别的红灯和停止标志辅助减速停车。高速行驶或使用 NOA 时自动暂停，退出后自动恢复。请持续观察路况和车辆反应，起步需驾驶员确认。</span></div>
         <button class="sw" id="tlSw" role="switch" aria-label="红灯停车" aria-checked="false" disabled></button>
       </div>
+      <div class="row dmsRow">
+        <div class="lbl">关闭驾驶员监控<span class="hint" id="dmsHint">关闭舱内摄像头</span></div>
+        <button class="sw" id="dmsSw" role="switch" aria-label="关闭驾驶员监控" aria-controls="dmsPanel" aria-checked="false" disabled></button>
+      </div>
+      <div class="subpanel" id="dmsPanel" hidden>
+        <div class="row">
+        <div class="lbl">生效延迟<span class="hint">启动 AP/FSD 后，等待指定秒数再关闭驾驶员监控</span></div>
+        <div class="dmsControls">
+          <input class="numIn" id="dmsDelay" type="number" inputmode="numeric" min="0" max="30" step="1" value="0" style="width:56px" aria-label="延迟秒数">
+          <span class="hint">秒</span>
+          <button class="btn" id="dmsDelaySave" type="button" disabled>保存</button>
+        </div>
+        </div>
+      </div>
       <div class="row" id="roadSpeedFollowRow">
         <div class="lbl">道路限速跟随<span class="hint">实验性功能 · 默认关闭 · 暂支持旧款 Model 3/Y、km/h。AP 激活后，道路限速提高且高于巡航设速时，逐步提高到新限速；不自动降低，手动调速立即停止，信号不支持时不动作。</span><span class="hint" id="roadSpeedFollowHint" role="status">等待设备状态</span></div>
         <button class="sw" id="roadSpeedFollowSw" role="switch" aria-label="道路限速跟随" aria-checked="false" disabled></button>
@@ -1143,8 +1138,8 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
         <button class="sw" id="isaSw" disabled></button>
       </div>
       <div class="row">
-        <div class="lbl">关闭视觉限速控制<span class="hint">功能未知，更推荐使用解除辅助驾驶限制</span></div>
-        <button class="sw" id="vslSw"></button>
+        <div class="lbl">关闭视觉限速控制<span class="hint">效果尚未确认 · 与解除辅助驾驶限速独立设置</span></div>
+        <button class="sw" id="vslSw" role="switch" aria-label="关闭视觉限速控制" aria-checked="false" disabled></button>
       </div>
       <div class="row" id="nagRow">
         <div class="lbl">NAG 提醒抑制<span class="hint">压方向盘提醒 · 可选回正力度</span></div>
@@ -1202,23 +1197,6 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
           <button class="sw" id="nagIgnore"></button>
         </div>
       </div>
-      <div class="row dmsRow">
-        <div class="lbl">关闭驾驶员监控<span class="hint" id="dmsHint">关闭舱内摄像头</span></div>
-        <button class="sw" id="dmsSw" role="switch" aria-label="关闭驾驶员监控" aria-controls="dmsPanel" aria-checked="false" disabled></button>
-      </div>
-      <div class="subpanel" id="dmsPanel" hidden>
-        <div class="row">
-        <div class="lbl">生效延迟<span class="hint">启动 AP/FSD 后，等待指定秒数再关闭驾驶员监控</span></div>
-        <div class="dmsControls">
-          <input class="numIn" id="dmsDelay" type="number" inputmode="numeric" min="0" max="30" step="1" value="0" style="width:56px" aria-label="延迟秒数">
-          <span class="hint">秒</span>
-          <button class="btn" id="dmsDelaySave" type="button" disabled>保存</button>
-        </div>
-        </div>
-      </div>
-
-
-
     </div>
 
     <div class="card" id="cabinCard">
@@ -1297,7 +1275,7 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
 <div class="seatLine">有人位<span id="seatName0">—</span></div><div class="seatLine">无人位<span id="seatName1">—</span></div>
 <div class="seatLine">运行模式<span id="seatMode">—</span></div><div class="seatLine">移动结果<span id="seatResult">—</span></div><div class="seatLine">发送成功 / 失败<span id="seatTx">—</span></div>
 <table><thead><tr><th></th><th>前后</th><th>靠背</th><th>高度</th><th>倾斜</th></tr></thead><tbody id="seatValues"></tbody></table>
-</details><div class="seatWarn">⚠ 移动座椅前确认周围无人、无物品夹住。主驾需有效车速且不超过 90 km/h；副驾无速度限制。</div>
+</details><div class="seatWarn">⚠ 移动座椅前确认周围无人、无物品夹住。主驾车速不超过 90 km/h；无有效车速时按 0 处理；副驾无速度限制。</div>
         </div>
       </details>
     </div>
@@ -2573,35 +2551,6 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
     window.scrollTo(0, 0);
   }
 
-  // 首页「三路 CAN」右上角的「引脚编辑」：点一下直接跳到设置页的引脚编辑卡片，
-  // 跳过去后卡片边框亮一下，方便一眼看到。设置页刷新是异步的，滚动补几次才不会被拉回顶部。
-  (function bindBusPinEdit() {
-    const btn = $('busPinEdit');
-    if (!btn) return;
-    const jump = () => {
-      const card = $('pinCard');
-      if (!card) return;
-      // 跳过去把卡片放在屏幕中间，别贴着顶被上面那条横幅挡住。
-      try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-      catch (_) { card.scrollIntoView(); }
-    };
-    btn.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      showPage('p-set', true, true);
-      $('pinCard').open = true;
-      setTimeout(jump, 180);
-      setTimeout(jump, 620);
-      setTimeout(() => {
-        jump();
-        const card = $('pinCard');
-        if (!card) return;
-        const old = card.style.boxShadow;
-        card.style.boxShadow = '0 0 0 2px rgba(10,132,255,.55)';
-        setTimeout(() => { card.style.boxShadow = old; }, 1500);
-      }, 1150);
-    });
-  })();
 
   function bindCollapse(rowId, panelId) {
     const row = $(rowId), panel = $(panelId);
@@ -2712,13 +2661,19 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
   }
 
   let realtimeExpiry;
+  function renderHomeGear(gear) {
+    const valid = ['P', 'R', 'N', 'D'].includes(gear);
+    txt('gearV', valid ? gear : '');
+    $('gearV').parentElement.hidden = !valid;
+  }
+
   function homeVisible() {
     return S.page === 'p-home' && !document.hidden && !document.body.classList.contains('setup-active');
   }
   function renderRealtime(data) {
     const speed = data?.speedCentiKph;
-    txt('speedV', Number.isFinite(speed) ? String(Math.round(Math.abs(speed) / 100)) : '—');
-    txt('gearV', mapGear(data?.gear));
+    txt('speedV', Number.isFinite(speed) ? String(Math.round(Math.abs(speed) / 100)) : '0');
+    renderHomeGear(mapGear(data?.gear));
     renderBatteryFlow('powerKwV', true, data?.powerKw, 2, 'kW', '— kW');
   }
 
@@ -2761,7 +2716,11 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
     txt('socV', validSoc ? fmt.n(soc, 0) : '—');
     $('socV').classList.toggle('low', validSoc && soc < 20);
     txt('rangeV', Number.isFinite(range) && range >= 0 ? fmt.n(range, 0) : '—');
-    for (const key of ['barFL', 'barFR', 'barRL', 'barRR']) txt(key, f[key] == null ? '—' : fmt.n(f[key], 2));
+    for (const key of ['barFL', 'barFR', 'barRL', 'barRR']) {
+      const v = f[key], valid = Number.isFinite(v) && v >= 0;
+      txt(key, valid ? fmt.n(v, 2) : '—');
+      $(key).style.color = !valid ? '' : v < 1 ? '#e53935' : v < 2 ? '#d4a000' : v < 2.5 ? '#ed9b00' : v <= 3.5 ? '#000' : '#f4511e';
+    }
 
     renderController(f);
 
@@ -2784,23 +2743,15 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
 
     let online = false;
     for (let i = 1; i <= 3; i++) {
-      const seen = !!t['can' + i + 'TrafficSeen'];
-      const live = !!t['can' + i + 'TrafficOnline'];
-      online = online || live;
-      const dot = $('bus' + i + 'Dot');
-      if (dot) dot.className = 'dot ' + (live ? 'ok' : (seen ? 'warn' : ''));
-      txt('bus' + i + 'Val', (live ? 'RX ' + fmt.int(t['can' + i + 'RxCount']) + ' · ' : (seen ? '最后 ' : '等待中 · ')) + fmt.age(t['can' + i + 'TrafficAgeMs']));
+      online = online || !!t['can' + i + 'TrafficOnline'];
     }
     online = online || !!b.online;
-    const pinBits = [];
     for (let i = 1; i <= 3; i++) {
       const tx = t['can' + i + 'TxPin'];
       const rx = t['can' + i + 'RxPin'];
       if (tx === undefined || rx === undefined || tx === null || rx === null) continue;
       if (!S.pins) txt('pinV' + i, 'TX ' + tx + ' / RX ' + rx);
-      pinBits.push(tx + '/' + rx);
     }
-    if (pinBits.length) txt('busPinTag', '当前引脚 ' + pinBits.join(' · '));
     const tag = $('onlineTag');
     if (tag) {
       tag.textContent = online ? '在线' : '离线';
@@ -3086,9 +3037,8 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
         $('dmsDelaySave').disabled = dmsDelayEl.disabled || !dmsDelayDirty;
       }
     }
-    setSw('vslSw', !!(S.vision && S.vision.requestDisabled));
-    setDisabled('vslSw', S.vision?.supported === false || assistState?.enabled === true);
-    if (assistState?.enabled) setSw('vslSw', false);
+    setSw('vslSw', S.vision?.requestDisabled === true);
+    setDisabled('vslSw', S.vision?.supported !== true || typeof S.vision.requestDisabled !== 'boolean');
     {
       // 以前只看开关；现在把固件真实判定结果显示出来，开了不生效时能知道卡在哪一步。
       const v = S.vision || {};
@@ -3439,10 +3389,8 @@ for (const b of doorTargets) b.onclick = async () => {
     const state = valid ? a : assistState;
     const ready = state?.supported === true;
     setSw('assistSw', ready && state.enabled);
-    for (const [id,supported] of [['isaSw',S.isa?.supported],['vslSw',S.vision?.supported]]) {
-      setDisabled(id, state?.enabled === true || supported === false || (id === 'isaSw' && !S.isa));
-      if (state?.enabled) setSw(id, false);
-    }
+    setDisabled('isaSw', state?.enabled === true || S.isa?.supported === false || !S.isa);
+    if (state?.enabled) setSw('isaSw', false);
     setDisabled('assistSw', !ready);
     $('assistClear').hidden = !(a?.supported === false && a.configured === true);
     setDisabled('assistClear', false);
@@ -3450,7 +3398,7 @@ for (const b of doorTargets) b.onclick = async () => {
     txt('assistRetry', a?.supported === false ? '刷新' : '重试');
     setDisabled('assistRetry', false);
     let hint = '读取失败，请重试';
-    if (ready) hint = valid ? (state.enabled ? 'ISA 提醒抑制与关闭视觉限速控制已关闭并锁定' : '开启后自动关闭并锁定 ISA 提醒抑制和关闭视觉限速控制') : '刷新失败，保留上次状态';
+    if (ready) hint = valid ? (state.enabled ? 'ISA 提醒抑制已关闭并锁定' : '开启后自动关闭并锁定 ISA 提醒抑制') : '刷新失败，保留上次状态';
     else if (a?.missingRoute) hint = '接口不存在（404），请检查固件版本';
     else if (a?.supported === false) {
       hint = a.configured === true ? '已保存的配置未生效' : '当前固件不支持开启';
@@ -3485,7 +3433,7 @@ for (const b of doorTargets) b.onclick = async () => {
     try {
       const state = await jpost(assistUrl + '?enabled=' + Number(on));
       renderAssist(state);
-      if (state.enabled) { if (S.isa) S.isa.enabled=false; if (S.vision) S.vision.requestDisabled=false; }
+      if (state.enabled && S.isa) S.isa.enabled = false;
       return {kind:'仅配置', frame:'解除辅助驾驶限速'};
     } finally {
       driveSaving = false;
@@ -3763,8 +3711,8 @@ async function refreshMoreAll() {
     }
 
     bindToggle('vslSw', async (on) => {
-      await jpost('/api/vision-control/update?disabled=' + (on ? 1 : 0));
-      return { kind: '仅配置', frame: '视觉限速', note: on ? '视觉限速已停用' : '视觉限速恢复' };
+      S.vision = await jpost('/api/vision-control/update?disabled=' + (on ? 1 : 0));
+      return { kind: '仅配置', frame: '视觉限速', note: on ? '已请求关闭视觉限速控制' : '已取消关闭视觉限速控制的请求' };
     }, refreshMoreAll);
 
     $('apHbSw').addEventListener('change', async e => {
@@ -5097,7 +5045,7 @@ function pwrConfigComplete(s){
     ['wifi_on','开启 Wi-Fi'],['wifi_off','关闭 Wi-Fi'],
     ['high_beam_strobe_toggle','远光爆闪开始/停止'],
     ['high_beam_toggle','远光灯开关'],['high_beam_strobe','远光灯爆闪'],
-    ...[1,2,3,5,10].map(n => [n === 3 ? 'high_beam_triple' : 'high_beam_flash_'+n,`远光灯闪 ${n} 次`]),
+    ...[1,2,3,5,10].map(n => [n === 3 ? 'high_beam_triple' : 'high_beam_flash_'+n,`远光灯闪 ${n} 次（间隔 200 ms）`]),
     ['front_fog','前雾灯开关'],['front_fog_strobe','前雾灯爆闪'],['front_fog_pilot','前雾灯领航'],
     ['rear_fog','后雾灯开关'],['rear_fog_strobe','后雾灯爆闪'],['rear_fog_pilot','后雾灯领航'],
     ['door_front_left','打开左前门'],['door_front_right','打开右前门'],['door_rear_left','打开左后门'],['door_rear_right','打开右后门'],
