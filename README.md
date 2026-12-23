@@ -13,4 +13,6 @@
 
 Web 1.0.0 起，纯页面更新只需递增 `build/app_dashboard.py` 中的 `web-version` 并重新生成、测试和签名 `App.html`；涉及原生桥或固件接口变更时仍需配套升级。
 
+`web-build` 为页面生成时的 Unix 秒数，签名头沿用此值。重复生成相同内容不改变构建时间或已有签名。
+
 发布前在 P43CAN 根目录执行 `swift build/sign_dashboard.swift`，将签名后的 `App.html` 发布到 `main`。不要编辑签名后的文件。发布私钥仅留在发布机，不上传。

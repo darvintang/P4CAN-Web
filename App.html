@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<!-- P4CAN-v1:1798026704:HyFVeBSPVWqdQiU4uymhs3p6CqEFAmXwEVlFpc9bS5+r55/e6v0CzpkTVLgeW3UzojdhEQmiqZNckk/fPZIbAA== -->
+<!-- P4CAN-v1:1798028296:06VLREtcbGfv7P5jnfp87gn6v64YbuV8K/MbiVnUU2PIcTShqcKN6m7wJ6auVW+amrMUW9ax5hxs5A86G9njBQ== -->
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="web-version" content="1.0.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-tdykq+Y9/kP2aCDM1X6yj5EPvnSJkIsXIla2QP5mMtE='; base-uri 'none'; form-action 'none'">
-<meta id="uiVersion" name="ui-version" content="1d62d33ed7d0c345">
+<meta name="web-build" content="1798028296">
+<meta name="web-version" content="1.0.1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-ugwiBX49TumJ/HcvbFJ3XRcEldBujVFIWGWzG39OoaQ='; base-uri 'none'; form-action 'none'">
+<meta id="uiVersion" name="ui-version" content="1c941243f5281be2">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -823,6 +824,7 @@ main{height:100%;overflow-y:auto;overscroll-behavior-y:contain}
 .brand{background:none;border:0;color:var(--ink);padding:0;min-height:44px;display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:45vw;text-align:left}
 .brand span{overflow:hidden;text-overflow:ellipsis;line-height:18px}
 .brand svg{flex:none;color:var(--muted)}
+.brand.has-update::after{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:#ff3b30}
 #modeChip{flex:none}
 #operationLoading{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(20,30,48,.16);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);touch-action:none}
 #operationLoading[hidden]{display:none}
@@ -5985,10 +5987,11 @@ function renderThermal(s){
   const pick = () => { if (!operationCount) return bridge?.postMessage({action: 'scan'}); };
   brand.onclick = $('blePicker').onclick = pick;
   let authorized = false, activeDevice;
-  window.p4State = (title, ready, device) => {
+  window.p4State = (title, ready, device, hasUpdate = false) => {
     const label = title.replace(/^P4-CAN-([0-9A-F]{6})$/, '$1');
     brand.querySelector('span').textContent = label;
-    brand.setAttribute('aria-label', label + '，蓝牙设备列表');
+    brand.classList.toggle('has-update', hasUpdate);
+    brand.setAttribute('aria-label', label + '，蓝牙设备列表' + (hasUpdate ? '，有 HTML 更新' : ''));
     if (authorized && (!ready || device !== activeDevice)) {
       authorized = false;
       document.body.classList.remove('ready');
