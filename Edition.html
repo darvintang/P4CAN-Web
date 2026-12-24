@@ -1,4 +1,7 @@
 <!DOCTYPE html>
+<!-- Edition 固件 Web 控制台源页：静态卡片提供占位与交互入口，底部脚本读取设备 API 并更新状态。
+     五个主标签为首页、更多功能、非凡遥控、抓包和设置；关于、电池、系统健康作为详情页进入。
+     本文件也作为派生页面的输入，界面版本占位由外部打包流程填充。 -->
 <html lang="zh-CN" data-theme="light">
 <head><meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
 <meta charset="UTF-8">
@@ -10,6 +13,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>P4-CAN · v3.29.3纯净版Plus</title>
 <style>
+/* 主题变量集中定义颜色、玻璃透明度、阴影与安全区间距；深色主题按根节点属性覆盖。
+   页面主体限制为手机宽度，顶栏和底栏固定定位，内容页用上下内边距避开悬浮导航。 */
 /* ===== iOS 27 · Liquid Glass 视觉层 ===== */
 :root{
   --top-bg:#e4e7f8;--bg1:#f1f3fa;--bg2:#e7ebf5;
@@ -102,6 +107,7 @@ button,input,select{font:inherit;color:inherit}
 @keyframes pageIn{from{opacity:.4;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 
 /* ---------- 卡片：液态玻璃 ---------- */
+/* 卡片容器负责边框、模糊背景与间距；装饰伪元素不接收事件，交互内容使用自己的层级。 */
 .card{
   position:relative;overflow:hidden;
   background:linear-gradient(158deg,rgba(255,255,255,.30),rgba(255,255,255,.30));
@@ -229,6 +235,7 @@ button,input,select{font:inherit;color:inherit}
 #p-more .dmsControls .hint{margin-top:0}
 
 /* ---------- 开关 ---------- */
+/* 开关的 on 类绘制状态，disabled 表示不可操作；真实值和 ARIA 状态由脚本依据设备回读同步。 */
 #assistRetry,#assistClear{border:0;background:transparent;color:var(--blue);font:inherit;font-size:13px;padding:12px}
 .sw{
   position:relative;flex:0 0 auto;width:51px;height:31px;border-radius:999px;border:0;padding:0;
@@ -414,6 +421,7 @@ input:focus{outline:0;border-color:rgba(10,132,255,.45);box-shadow:0 0 0 4px rgb
 #capRecentCard th{position:sticky;top:0;z-index:2;background:var(--bg1)}
 
 /* ---------- 底部悬浮玻璃导航 ---------- */
+/* 五等分导航只切换当前 section；详情模式改用浮动返回按钮，并重新分配底部内容留白。 */
 .tabbar{
   position:fixed;z-index:41;left:50%;transform:translateX(-50%);
   bottom:var(--nav-bottom);
@@ -514,6 +522,7 @@ input.numIn{width:74px;height:30px;padding:0 8px;border-radius:9px;border:1px so
 .aboutRow a{display:block;font-size:13px;font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:2px;line-height:1.6;word-break:break-all}
 
 /* ---------- 首次启动 · 车辆配置 ---------- */
+/* 配置、重启和确认层使用不同 z-index；首次配置隐藏主应用，避免未确定车型时操作功能。 */
 body.setup-active{overflow:hidden}
 body.setup-active > .app{display:none !important}
 .setupScreen{
@@ -2014,6 +2023,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   </div>
 </div>
 
+<!-- 关闭热点和通用确认分别独立成层；确认层支持排队、危险样式以及遥控删除时的键位选择。 -->
 <div class="rebootScreen" id="wifiOffScreen">
   <div class="rebootCard">
     <div class="wifiOffBadge">WiFi</div>
@@ -2126,6 +2136,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   </section>
 
   <!-- ===== 视图：更多功能 ===== -->
+  <!-- 各功能按智驾、坐舱、灯光与冗余分组；初始禁用的控件须在对应接口状态可用后开放。 -->
   <section class="page" id="p-more">
     <div class="card">
       <div class="cardHead"><div><h2><i class="ci" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/><path d="M3.4 10.6h17.2M12 14.6V21"/></svg></i>智驾核心</h2></div></div>
@@ -2150,7 +2161,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
           </select>
         </div>
         <div class="row">
-          <div class="lbl">免重启增强<span class="hint">增加固定副本与失败重试 · 默认开启；关闭后收到原车 0x331 仍即时改写</span></div>
+          <div class="lbl">免重启增强<span class="hint">默认开启：收到原车 0x331 后于 200 / 450 / 720 / 980 / 990 ms 发送，不即时发送；关闭后即时发送一次</span></div>
           <button class="sw" id="can331RetrySw" role="switch" aria-label="免重启增强" aria-checked="false" disabled></button>
         </div>
         <div class="row" id="sruRow">
@@ -2621,6 +2632,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   </section>
 
   <!-- ===== 视图：抓包 ===== -->
+  <!-- 遥控页的设备卡片由脚本按注册表动态生成；学习区维护待保存键位，锁车诊断显示请求进度。 -->
   <section class="page" id="p-remote">
     <div class="card">
       <div class="cardHead"><h2>非凡遥控</h2><span class="chip" id="remoteCount">—</span></div>
@@ -2636,6 +2648,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     </div>
     <div id="remoteDevices"></div>
   </section>
+  <!-- 抓包页把采集控制、状态、页面操作日志和最近帧分开；CSV 下载使用设备端相同筛选结果。 -->
   <section class="page" id="p-cap">
     <div class="card">
       <div class="cardHead"><div><h2><i class="ci" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 12h2.6l2-6.2 3 14.4 3-13 2 7.4h1.8"/></svg></i>抓包</h2><p class="sub">记录 RX 与开发板 TX · 抓包不产生报文</p></div><span class="tag" id="capTag">已停止</span></div>
@@ -2685,6 +2698,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   </section>
 
   <!-- ===== 视图：设置 ===== -->
+  <!-- 外观偏好保存在浏览器；车型、热点、管理密码和引脚由设备 API 持久化，OTA 使用单独上传入口。 -->
   <section class="page" id="p-set">
     <div class="card">
       <div class="cardHead"><div><h2><i class="ci v" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2M12 19.4v2M2.6 12h2M19.4 12h2M5.1 5.1l1.4 1.4M17.5 17.5l1.4 1.4M18.9 5.1l-1.4 1.4M6.5 17.5l-1.4 1.4"/></svg></i>外观</h2><p class="sub">选择固定外观或跟随系统</p></div><span class="tag" id="themeTag">浅色</span></div>
@@ -2861,6 +2875,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       </div>
     </div>
   </section>
+  <!-- 电池详情区分数值与新鲜度；电芯列表按需读取，预热设置另有保存状态以保护用户编辑。 -->
   <section class="page" id="p-battery">
     <div class="card">
       <div class="cardHead"><h2>电池详情</h2></div>
@@ -2902,6 +2917,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     </div>
   </section>
 
+  <!-- 系统健康集中显示芯片温度、堆内存、启动耗时、重启记录及可选诊断分类。 -->
   <section class="page" id="p-board">
     <header class="healthHeading">
       <div class="healthTitle"><h1>系统健康 &amp; 黑匣子</h1><span class="chip" id="boardThermal" role="status">等待读取</span></div>
@@ -2962,10 +2978,12 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   <div class="toast" id="toast"></div>
 </div>
 <script>
+// 主脚本封闭在立即执行函数内；共享状态缓存设备快照，busy/版本号用于协调轮询、推送与用户写入。
 (() => {
   'use strict';
 
   const $ = (id) => document.getElementById(id);
+  // S 保存当前页、各模块最近快照、未保存表单标志、操作日志和定时器；不是设备端配置的替代存储。
   const S = {
     page: 'p-home',
     snap: null,
@@ -3022,6 +3040,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   };
 
   function formatBuildTime(value) {
+    // 将编译器英文月份日期转为年月日；无法识别的后端值保留原文，空值显示占位。
     const text = String(value || '').trim();
     const match = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +([0-9]{1,2}) +([0-9]{4}) +([0-9]{2}:[0-9]{2}:[0-9]{2})$/.exec(text);
     if (!match) return text || '—';
@@ -3029,11 +3048,13 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     return match[3] + '-' + month + '-' + match[2].padStart(2, '0') + ' ' + match[4];
   }
 
+  // 安全更新存在的文本节点；null/undefined 使用占位，不把设备值作为 HTML 解析。
   function txt(id, value) {
     const e = $(id);
     if (e) e.textContent = value == null ? '—' : String(value);
   }
 
+  // 普通状态回读不覆盖正在提交的开关；force 用于乐观绘制及失败回滚，并同步关联子面板。
   function setSw(id, on, force = false) {
     const e = $(id);
     if (!e || (!force && e.dataset.busy === '1')) return;
@@ -3043,12 +3064,14 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     if (panel) $(panel).hidden = !on;
   }
 
+  // 统一布尔化 disabled 标志；可选页面没有该控件时直接忽略。
   function setDisabled(id, on) {
     const e = $(id);
     if (e) e.disabled = !!on;
   }
 
   function errText(e) {
+    // 优先展示设备返回的 error，其次补充 HTTP 状态；网络异常使用浏览器错误消息。
     if (!e) return '请求失败';
     if (e.data && e.data.error) return e.data.error;
     if (e.status) return 'HTTP ' + e.status + ' · ' + (e.message || '请求失败');
@@ -3056,6 +3079,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
   function toast(message, bad = false, duration = 2400) {
+    // 新提示替换旧文本并重新计时；bad 切换错误配色，不阻塞后续交互。
     const el = $('toast');
     if (!el) return;
     el.textContent = message;
@@ -3065,6 +3089,8 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     toast._t = setTimeout(() => el.classList.remove('show'), duration);
   }
 
+  // GET 统一禁用缓存并设置可取消超时；HTTP 错误携带状态与响应体供各模块显示具体原因。
+  // 有 uptime 的正常响应同时校准本地运行时间计时，finally 始终回收超时定时器。
   async function jget(path, timeout = 4500) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeout);
@@ -3088,6 +3114,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
   function utf8Bytes(value) {
+    // 统计传输字节而非 JavaScript 字符长度；旧环境缺少 TextEncoder 时逐码点计算。
     const text = String(value == null ? '' : value);
     try { return new TextEncoder().encode(text).length; } catch (_) {
       let bytes = 0;
@@ -3100,6 +3127,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
   let uiWrites = 0;
+  // POST 可提交 URL 编码表单或原始请求体；uiWrites 统计在途写入，供页面版本更新延后刷新。
   async function jpost(path, body, asForm) {
     ++uiWrites;
     try {
@@ -3126,6 +3154,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     } finally { --uiWrites; }
   }
 
+  // 非关键状态读取失败转为 null，由调用方决定保留旧值、清空显示或禁用控件。
   async function safe(path) {
     try { return await jget(path); } catch (_) { return null; }
   }
@@ -3179,6 +3208,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     }
   }
 
+  // 启动共享 GPIO 扫描，接受 202 或已有扫描的 409；每轮先等半秒再读状态，最多轮询 120 次。
   async function startSetupPinScan() {
     if (setupPinPolling) return;
     setupPinPolling = true;
@@ -3224,6 +3254,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     }
   }
 
+  // 错误区统一切换 show 类；传空字符串清除旧提示，文本写入避免解释错误内容中的标签。
   function setSetupError(message) {
     const el = $('setupErr');
     if (!el) return;
@@ -3231,6 +3262,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     el.classList.toggle('show', !!message);
   }
 
+  // 只根据当前选择绘制车型、转向需求与保存按钮；扫描、保存未结束时阻止重复提交。
   function renderSetup() {
     const spec = SETUP_PROFILES[setupSelected] || null;
     document.querySelectorAll('.setupVehicleBtn').forEach(btn => {
@@ -3258,6 +3290,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
   function enterSetup(status, options) {
+    // 每次进入都清除上次扫描建议；从设置进入允许取消，首次启动或读取异常则保留配置引导。
     options = options || {};
     setupFromSettings = !!options.fromSettings;
     document.body.classList.add('setup-active');
@@ -3285,12 +3318,14 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     setSetupError(message);
   }
 
+  // 退出配置遮罩并重置从设置进入的标志，同时撤销配置重启提示层。
   function leaveSetup() {
     document.body.classList.remove('setup-active');
     setupFromSettings = false;
     if ($('rebootScreen')) $('rebootScreen').classList.remove('show');
   }
 
+  // 正常业务启动前先读车型状态；需要配置、NVS 异常或读取失败时进入配置遮罩并暂缓普通轮询。
   async function bootProfileGate() {
     try {
       const s = await jget('/api/profile/status', 5000);
@@ -3309,6 +3344,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
   function initSetup() {
+    // 车型按钮携带 profile 标识，选择时同步路由和默认转向；重试读取正常后恢复业务轮询。
     const vehicles = $('setupVehicles');
     if (vehicles) {
       vehicles.querySelectorAll('.setupVehicleBtn').forEach(btn => btn.addEventListener('click', () => {
@@ -3350,6 +3386,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
   async function saveSetup() {
+    // 把车型、拓扑和可选转向/引脚作为一次请求提交，避免配置分多次保存而触发多次重启。
     if (setupBusy || !setupSelected) return;
     // 引脚还在检测中就点保存：可能只存了车型，也可能带上次的旧映射，都不对。
     if (setupPinPolling) { setSetupError('引脚还在检测中，等它出结果再保存'); return; }
@@ -3401,6 +3438,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
   async function openProfileSetupFromSettings() {
+    // 有完整缓存就复用，否则补读配置；读取失败只提示，不凭空构造可写车型状态。
     let s = S.prof;
     try {
       if (!s || typeof s.setupMode !== 'boolean') {
@@ -3414,6 +3452,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
   function logTx(kind, frame, note) {
+    // 页面会话日志最新在前、最多八十条；这里只记录 UI 看到的请求与任务信息。
     const row = { t: fmt.clock(), kind: kind || '仅配置', frame: frame || '—', note: note || '' };
     S.log.unshift(row);
     if (S.log.length > 80) S.log.pop();
@@ -3423,6 +3462,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   let boot331EndLogged = false;
   let last331Blocked = [];
   function recordBoot331Events(s) {
+    // 累计拦截计数取增量生成日志；计数重置时从当前值重新开始，启动任务结束只记录一次。
     if (!s) return;
     const reasons=['功能未开启','车型或总线路由不支持','维护模式','权益等级已改变','CAN 代次已改变',
       '非召唤发送准入关闭（队列限流）','驻车 500 ms 限流','定时补发槽位不足',
@@ -3447,6 +3487,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
   function renderTxLog() {
+    // 明细最多绘制二十四条，统计则覆盖保留的八十条；动态文本先转义再拼接表格 HTML。
     const body = $('txBody');
     if (!body) return;
     if (!S.log.length) {
@@ -3463,6 +3504,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     txt('txSum', tx + ' / ' + blocked + ' / ' + cfg);
   }
 
+  // 通用点击绑定：阻止冒泡、标记 busy、先绘制目标值，失败立即回滚，结束后调用专属回读函数。
   function bindToggle(id, handler, after) {
     const el = $(id);
     if (!el) return;
@@ -3492,10 +3534,12 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
 
   // 增强辅助与加强免重启补发分别保存，关闭增强辅助时由固件门控停止补发。
   function bindEnhancedAssist() {
+    // 两项后端配置组合成一个界面开关；开启第二步失败时尝试撤回第一步，最后统一读取真实状态。
     const a = $('eapRestore');
     if (!a) return;
     let running = false;
 
+    // 组合开关的实际写入流程；关闭前尽力撤销召唤解锁，部分关闭失败通过提示与回读暴露。
     async function applyPair(want) {
       a.dataset.busy = '1';
       setSw('eapRestore', want, true);
@@ -3537,6 +3581,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       }
     }
 
+    // 重复点击由 running 与 busy 双重阻挡；只有开启方向需要展示风险确认。
     async function onClick(ev) {
       const el = ev.currentTarget;
       ev.stopPropagation();
@@ -3561,6 +3606,8 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
 
+  // 导航切换 active 类及 URL hash，并按页面启动一次状态刷新；离开座椅面板时先发停止请求。
+  // 详情页隐藏底部标签并保留返回来源；页面切换同时更新实时推送订阅主题。
   function showPage(id, updateHash = true, detail = false) {
     if (!document.getElementById(id)) return;
     if (id === 'p-board' && S.page !== id) {
@@ -3591,6 +3638,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
 
+  // 行点击及 Enter/空格复用同一展开操作，并同步 aria-expanded 供辅助技术读取。
   function bindCollapse(rowId, panelId) {
     const row = $(rowId), panel = $(panelId);
     if (!row || !panel) return;
@@ -3604,6 +3652,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     });
   }
 
+  // 后端原始挡位 1/2/3/4 映射 P/R/N/D；未知数值保留占位。
   function mapGear(raw) {
     const n = Number(raw);
     if (n === 1) return 'P';
@@ -3628,6 +3677,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     { kwh: 100.0, name: 'Model S/X 100', auto: false }
   ];
 
+  // 只在允许自动匹配的容量档中找绝对差最小值；非法或过小容量不参与估计。
   function teslaPackNearest(kwh) {
     const x = Number(kwh);
     if (!Number.isFinite(x) || x <= 1) return null;
@@ -3641,6 +3691,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     return best;
   }
 
+  // 初始容量优先取 BMS 基线，其次按车型或当前容量估计；手动选择由 renderHome 单独优先处理。
   function teslaPackAuto(b) {
     if (!b) return null;
     if (b.initialFullPackBmsValid && Number(b.initialFullPackBmsKwh) > 1) {
@@ -3653,6 +3704,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
   function setBattSelect(sel, value) {
+    // 设备回读的自定义容量可能不在预设选项内，临时补选项并清理此前不再使用的自定义值。
     if (!sel) return;
     const num = Number(value);
     const v = value === 'auto' ? 'auto' : (Number.isFinite(num) ? num.toFixed(1) : 'auto');
@@ -3672,6 +3724,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
 
   let bootTime = null, uptimeTimer;
   function tickUptime(seconds) {
+    // 用单调时钟推算设备运行时间，收到设备秒数时重新校准；每秒边界更新顶栏，无需额外联网。
     const now = performance.now();
     if (Number.isFinite(seconds) && seconds >= 0) bootTime = now - seconds * 1000;
     if (bootTime === null) bootTime = now;
@@ -3685,6 +3738,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
   function renderController(f) {
+    // 温度以百分之一摄氏度输入；无效值保留已有文字并调低颜色，有效值按温区设置强调色。
     const temp = f?.tempCenti;
     const valid = Number.isFinite(temp) && temp !== -1;
     const c = valid ? Math.round(temp / 10) / 10 : null;
@@ -3694,21 +3748,25 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
   function renderBatteryFlow(id, valid, value, digits, unit, missing = '—') {
+    // 数字显示功率/电流绝对值，方向通过颜色表达；新鲜度和有限数值两项都满足才显示。
     const fresh = valid && Number.isFinite(value);
     txt(id, fresh ? Math.abs(value).toFixed(digits) + ' ' + unit : missing);
     $(id).style.color = fresh ? (value > 0 ? 'var(--green)' : '#000') : '';
   }
 
   let realtimeExpiry;
+  // 挡位无效时连同其指标卡隐藏，不让未知值占据车辆仪表布局。
   function renderHomeGear(gear) {
     const valid = ['P', 'R', 'N', 'D'].includes(gear);
     txt('gearV', valid ? gear : '');
     $('gearV').parentElement.hidden = !valid;
   }
 
+  // 快速首页数据只在前台首页且没有首次配置遮罩时消费。
   function homeVisible() {
     return S.page === 'p-home' && !document.hidden && !document.body.classList.contains('setup-active');
   }
+  // 快速通道速度单位为百分之一 km/h，功率单位为 kW；缺少字段时显示零速及未知功率。
   function renderRealtime(data) {
     const speed = data?.speedCentiKph;
     txt('speedV', Number.isFinite(speed) ? String(Math.round(Math.abs(speed) / 100)) : '0');
@@ -3716,6 +3774,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     renderBatteryFlow('powerKwV', true, data?.powerKw, 2, 'kW', '— kW');
   }
 
+  // 快速车速/挡位/功率样本只在首页可见时应用，一秒未续期就清除快速值，避免显示过期样本。
   function applyRealtime(data) {
     if (data && !homeVisible()) return;
     clearTimeout(realtimeExpiry);
@@ -3723,6 +3782,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     realtimeExpiry = data ? setTimeout(() => applyRealtime(), 1000) : undefined;
   }
 
+  // 汇合车辆快照、BMS 和车型数据，逐字段检查有效性；正在编辑的容量选择不会被轮询覆盖。
   function renderHome() {
     const f = (S.snap && (S.snap.fast || S.snap)) || {};
     const b = S.bms || {};
@@ -3813,6 +3873,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
   function applyHomeStatus(data) {
+    // 紧凑推送须包含三路各五项整数总线数据；校验通过后转换为渲染器复用的快照/BMS 结构。
     const h = data?.home;
     if (!homeVisible() || !Number.isInteger(data?.uptimeSec) || !Array.isArray(h?.buses) || h.buses.length !== 3 ||
         !h.buses.every(row => Array.isArray(row) && row.length === 5 && row.every(Number.isInteger))) return false;
@@ -3836,6 +3897,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
 
   function applySettingsStatus(data) {
+    // 设置推送只更新已有完整 Wi-Fi 配置中的运行态字段，不用简略推送覆盖热点表单配置。
     if (S.page !== 'p-set' || typeof data.wifiEnabled !== 'boolean') return;
     if (S.wifi?.ok && !S.busy.wifiSettings) {
       for (const key of ['wifiEnabled','bluetoothOnlySaved','dhcpRunning']) {
@@ -3847,6 +3909,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
 
   let liveSocket, livePage, liveAt = 0, retryAt = 0, openedAt = 0;
   let liveTopic, liveToken, liveGeneration = 0, extraAt = 0;
+  // 主题包含当前页及展开的门控/座椅、健康诊断分类；只请求当前页面需要的实时数据。
   function pageTopic(page) {
     if (page === 'p-home') return 'home:' + $('liveRate').value;
     if (page === 'p-more') return ($('panelDoorControl').open ? 'more' : 'moreLite') + ($('panelSeat').open ? seatSide : '');
@@ -3855,6 +3918,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   }
   let homeTransport = '暂无数据';
   let lastRemoteBoot, lastRemoteEvent, remoteNoticeTimer, remoteNoticeText = '';
+  // 结合启动次数和事件序号去重通知，学习期间及后台页面不弹普通按键提示。
   window.previewRemoteNotice = showRemoteNotice;
 function showRemoteNotice(d, pushed = false) {
     if (!Number.isInteger(d?.event)) return;
@@ -3875,6 +3939,7 @@ function showRemoteNotice(d, pushed = false) {
       if (!remoteLearn) txt('remoteEvent', '');
     }, 1500);
   }
+  // 首页二进制包固定 13 字节：先校验版本/标志/挡位，再按小端读取速度和功率。
   function decodeHome(buffer) {
     if (buffer.byteLength !== 13) return;
     const view = new DataView(buffer), flags = view.getUint8(1), gear = view.getUint8(4);
@@ -3885,16 +3950,20 @@ function showRemoteNotice(d, pushed = false) {
     return data;
   }
   function liveFresh(page) {
+    // 综合推送新鲜窗口为 2.5 秒；首页还必须有未过期快速样本，才暂停 HTTP 快速状态回退。
     return liveSocket && livePage === page && liveAt && Date.now() - liveAt < 2500 &&
       (page !== 'p-home' || !!realtimeExpiry);
   }
   function stopLive() {
+    // 先撤销当前 socket 引用再关闭，旧连接异步 onclose 不会清除后续新连接的状态。
     if (realtimeExpiry) applyRealtime();
     const socket = liveSocket;
     liveSocket = null;
     liveAt = 0;
     if (socket) socket.close();
   }
+  // HTTP 页面连接 81 端口 WebSocket；先经同源 POST 取得一次性凭证，再发送凭证与订阅令牌。
+  // 非首页订阅增加令牌代次，按当前页和令牌过滤响应；超时或断连按退避重连，普通轮询按新鲜度接管。
   function syncLive() {
     const page = S.page, now = Date.now();
     if (document.hidden || document.body.classList.contains('setup-active')) return stopLive();
@@ -3997,6 +4066,7 @@ function showRemoteNotice(d, pushed = false) {
   }
 
   function applyHomeExtra(bms, eap, features) {
+    // 慢速补充数据独立于快速二进制通道；BMS 读取失败时撤销易过期字段的新鲜标志。
     if (bms) S.bms = bms;
     else if (S.bms) S.bms.has33A = S.bms.socFresh = S.bms.powerFresh = false;
     if (eap) { S.eap = eap; renderEap(eap); }
@@ -4004,6 +4074,7 @@ function showRemoteNotice(d, pushed = false) {
     S.lastHome = Date.now();
   }
 
+  // 首页优先使用新鲜推送；缺失时并行读取快照、BMS、补发统计和开关状态，并避免重复在途读取。
   async function refreshHome() {
     if (S.busy.home) return;
     const extraFresh = liveFresh('p-home') && extraAt && Date.now() - extraAt < 2500;
@@ -4027,6 +4098,8 @@ function showRemoteNotice(d, pushed = false) {
   }
 
   function renderEap(s) {
+    // 状态显示依次考虑开关前提、缓存模板、唤醒确认、补发窗口与原车帧新鲜度。
+    // 成功/失败/让位计数来自设备；页面仅映射状态，不自行推断车辆是否接受报文。
     if (!s) return;
     recordBoot331Events(s);
     const periodMs = Math.max(0, Number(s.periodMs) || 0);
@@ -4061,6 +4134,7 @@ function showRemoteNotice(d, pushed = false) {
   }
 
   function renderNagPeaks(nag, visible) {
+    // H 模式峰值子面板隐藏时禁止保存；已有待保存编辑或请求时，不从后台快照覆盖输入。
     const panel = $('nagPeaks'), save = $('nagPeakSave');
     panel.hidden = !visible;
     if (panel.hidden) save.disabled = true;
@@ -4072,10 +4146,12 @@ function showRemoteNotice(d, pushed = false) {
   }
 
   function validNagPeaks(min, max) {
+    // 字符串必须为最多两位小数的 1..3，且最小值不超过最大值；避免 Number 隐式接受空串。
     return [min, max].every(v => /^[1-3](?:\.\d{1,2})?$/.test(v) && Number(v) <= 3) && Number(min) <= Number(max);
   }
 
   let dmsDelayDirty = false, dmsDelaySaving = false;
+  // 更多页按接口类型与 supported 标志开放控件；编辑中的数值和在途开关由各自 dirty/busy 保护。
   function renderMoreStatic() {
     const feat = S.features || {};
     setSw('eapRestore', !!(feat.banned && feat.tlsscRestore));
@@ -4227,14 +4303,20 @@ function showRemoteNotice(d, pushed = false) {
   }
 
 
+// 座椅交互按 side、请求序号和操作 epoch 隔离旧响应；长按每 400 ms 续发同 session 的移动请求。
+// 松开、失焦、隐藏或离页都会结束长按并请求停止；停止未确认期间禁止开始新的移动。
 let seatSide='R',seatData={},seatRequest=0,seatSaving=false;
 const seatText={"labels":["有人位","无人位"],"live":"位置数据正常","stale":"无位置数据","saving":"正在保存位置…","waiting":"等待座椅状态。","ready":"可以操作","speed-unavailable":"主驾座椅暂不可用：等待有效车速数据。","speed-limit":"车速超过 90 km/h，主驾座椅暂不可用。","template-unavailable":"等待车辆座椅控制报文。","transport-unavailable":"座椅通信不可用，请检查 CAN 连接。","unsupported":"此车型不支持座椅控制。","stopping":"正在停止，等待确认。","busy":"座椅控制忙，请稍后再试。","unknown":"座椅控制不可用，请刷新状态后重试。","idle":"空闲","manual":"手动移动中","occupied":"正在回有人位","empty":"正在回无人位","reached":"已到达目标","already-there":"已在目标位置","yielded":"已让行车辆手动操作","timeout":"移动超时","cancelled":"移动已取消","unavailable":"移动不可用","none":"暂无移动结果","beltOccupied":"有人","beltEmpty":"无人","belted":"已系","unbelted":"未系","current":"当前","unsaved":"未保存","readFailed":"读取失败","connection":"无法读取座椅数据，请检查与设备的连接。","failed":"请求失败：","stopFailed":"停止未确认，请重试停止：","stopSent":"停止请求已接受，正在确认座椅状态。","moveSent":"已请求移动，松开停止。","recallSent":"回位请求已接受，正在确认进度。","savePrefix":"保存位置：","replacePrefix":"覆盖记忆位置：","nameLong":"名称最多 48 字节","saved":"已保存：","configSaved":"自动设置已保存。","passengerOnly":"自动设置仅适用于副驾驶座椅。","configUnknown":"收到状态前无法修改自动设置。","stopUnconfirmed":"停止尚未确认，请先点击停止。"},seatLabels=seatText.labels;
 let seatHold=null,seatMoveFlight=false,seatSession=Date.now()%0x7fffffff,
     seatEpoch=0,seatActing=false,seatConfigSaving=false,seatStops=0,seatStopUnconfirmed=false;
+// 将本地长按、请求在途、停止未确认与设备移动模式合并，作为新动作互斥条件。
 function seatMoving(){return !!seatHold||seatActing||seatStops>0||seatStopUnconfirmed||['manual','occupied','empty'].includes(seatData.mode)||seatData.reason==='stopping'}
+// 启动移动必须同时具备后端支持/可用、无保存、无其他移动和无续发请求在途。
 function seatCanMove(){return seatData.supported===true&&seatData.available===true&&!seatSaving&&!seatConfigSaving&&!seatMoving()&&!seatMoveFlight}
+// 已知原因映射为中文，未知代码保留在括号中帮助诊断。
 function seatReason(reason){return seatText[reason]||seatText.unknown+(reason?' ('+reason+')':'')}
 function renderSeat(data){
+  // 统一绘制位置、占位/安全带、保存槽和动作结果；按当前可用性更新移动/回位/配置按钮。
   seatData=data;
   $('seatStatus').textContent=data.fresh?seatText.live:seatText.stale;
   $('seatAvailability').textContent=seatSaving?seatText.saving:seatStopUnconfirmed?seatText.stopUnconfirmed:seatStops?seatText.stopping:seatReason(data.reason||(data.available===true?'ready':'unknown'));
@@ -4263,11 +4345,13 @@ function renderSeat(data){
   $('seatAuto').disabled=$('seatReturn').disabled=seatSide!=='R'||!configKnown||data.supported!==true||seatConfigSaving;
   $('seatConfigHint').textContent=seatSide!=='R'?seatText.passengerOnly:!configKnown?seatText.configUnknown:seatText.passengerOnly;
 }
+// 运动中能力被撤销时先结束长按；busy 可能来自当前动作本身，不因此误停。
 function applySeatStatus(d){
   if(seatHold&&(d.supported!==true||d.available!==true)&&d.reason!=='busy')endSeatHold();
   renderSeat(d);
 }
 async function fetchSeat(){
+  // 读取绑定发起时的 side 与序号，切换座椅或开始新动作后到达的旧结果直接丢弃。
   if(seatSaving)return;
   const seq=++seatRequest,side=seatSide;
   try{const d=await jget('/api/seat/stats?side='+side);if(seq===seatRequest&&side===seatSide){
@@ -4275,6 +4359,7 @@ async function fetchSeat(){
   }}catch(e){if(seq===seatRequest&&side===seatSide){endSeatHold();renderSeat({});$('seatStatus').textContent=seatText.readFailed;$('seatAvailability').textContent=seatText.connection}}
 }
 async function seatPost(url){
+  // 座椅操作有独立三秒请求期限，同时检查 HTTP 和响应内业务失败字段。
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3000);
   try{
     const response=await fetch(url,{method:'POST',signal:controller.signal});
@@ -4283,7 +4368,9 @@ async function seatPost(url){
     return body;
   }finally{clearTimeout(timer)}
 }
+// 请求超时统一解释为通信不可用；其他失败保留后端或浏览器的具体消息。
 function seatError(error){return error?.name==='AbortError'?seatText.connection:error?.message||seatText.connection}
+// 只续发仍为当前对象的长按，且同一时刻最多一个移动请求在途。
 async function seatMove(hold){
   if(seatHold!==hold||seatMoveFlight)return;
   seatMoveFlight=true;
@@ -4293,8 +4380,10 @@ async function seatMove(hold){
   }catch(e){if(seatHold===hold){endSeatHold();$('seatNotice').textContent=seatText.failed+seatError(e)}}
   finally{seatMoveFlight=false;renderSeat(seatData)}
 }
+// 动作会话号在无符号 32 位范围内递增，回绕后避开零值。
 function nextSeatSession(){return seatSession=seatSession>=0xffffffff?1:seatSession+1}
 function startSeatHold(button,pointerId){
+  // 指针捕获保证移出按钮后仍收到释放；捕获失败直接撤销长按，不启动续发定时器。
   if(!seatCanMove()||button.disabled)return;
   const hold={button,pointerId,side:seatSide,direction:button.dataset.move,session:nextSeatSession()};
   ++seatEpoch;++seatRequest;seatHold=hold;
@@ -4302,6 +4391,7 @@ function startSeatHold(button,pointerId){
   hold.timer=setInterval(()=>seatMove(hold),400);
   seatMove(hold);renderSeat(seatData);
 }
+// 撤销续发定时器及指针捕获后发送本次会话停止；重复释放事件看到空 hold 时直接返回。
 function endSeatHold(){
   const hold=seatHold;if(!hold)return;
   seatHold=null;clearInterval(hold.timer);
@@ -4309,6 +4399,7 @@ function endSeatHold(){
   return stopSeat(false,hold);
 }
 async function stopSeat(emergency=true,hold=null){
+  // 普通松开只停止本 session；紧急停止可取消截至该 session 的动作，epoch 隔离迟到完成回调。
   if(emergency&&seatHold){hold=seatHold;seatHold=null;clearInterval(hold.timer);if(hold.pointerId!=null){try{hold.button.releasePointerCapture(hold.pointerId)}catch(e){}}}
   const side=hold?.side||seatSide,epoch=++seatEpoch;++seatRequest;
   const cancelRecall=seatActing;seatActing=false;seatStops++;seatStopUnconfirmed=true;renderSeat(seatData);
@@ -4318,6 +4409,7 @@ async function stopSeat(emergency=true,hold=null){
   }catch(e){if(epoch===seatEpoch&&side===seatSide)$('seatNotice').textContent=seatText.stopFailed+seatError(e)}
   finally{seatStops--;if(side===seatSide){renderSeat(seatData);fetchSeat()}}
 }
+// 失焦/隐藏/切页先使旧响应失效；有长按则结束，有回位或设备移动模式则请求紧急停止。
 function leaveSeatPanel(){
   ++seatEpoch;++seatRequest;
   if(seatHold)endSeatHold();else if(seatActing||['manual','occupied','empty'].includes(seatData.mode))stopSeat();
@@ -4360,6 +4452,7 @@ for(const b of document.querySelectorAll('#panelSeat [data-save]'))b.onclick=asy
   finally{seatSaving=false;fetchSeat()}
 };
 async function saveSeatConfig(){
+  // 自动有人/无人回位仅写副驾驶设置；保存期间禁止配置重入，完成后读取设备真实值。
   if(seatSide!=='R'||seatConfigSaving||$('seatAuto').disabled){renderSeat(seatData);return}
   const enabled=$('seatAuto').checked,returnUnoccupied=$('seatReturn').checked,side=seatSide,epoch=seatEpoch;
   seatConfigSaving=true;++seatRequest;renderSeat(seatData);
@@ -4373,9 +4466,12 @@ $('panelSeat').ontoggle = () => {
   else leaveSeatPanel();
   syncLive();
 };
+// 门控区分等待真实模板、发送入队与车辆实际反馈；错误原因和模板代次原样归入诊断，不自动重试开门。
 const doorTargets=document.querySelectorAll('#panelDoorControl [data-part]');
 const doorReasons={"gear-stale":"未收到有效挡位，请等待车辆唤醒","usb-held":"USB 暂停发送","speed-stale":"未收到有效车速","not-parked":"请先挂入 P 挡","speed":"车速不为零","summon":"车辆正在召唤","busy":"系统忙，请稍后重试","can":"CAN 暂不可发送","frame":"车身控制帧不可用","door":"车门已开或状态未知","trunk":"后备箱状态变化或操作过快","tx":"CAN 发送失败","invalid-part":"无效的门控目标","invalid-state":"无效的后备箱状态","barrier-unavailable":"CAN 安全屏障不可用","barrier-busy":"CAN 安全屏障正忙","administrative-hold":"CAN 已被管理操作暂停","usb-passive":"USB 被动模式禁止发送","controller-not-ready":"CAN 控制器尚未就绪","admission-closed":"CAN 发送准入已关闭","epoch-unavailable":"CAN 运行代次不可用","maintenance":"CAN 正在维护","can-off":"CAN 总开关已关闭","cooldown":"门控请求仍在冷却","door-unknown":"车门状态未知","door-open":"车门已经打开","template-missing":"尚未收到车身控制模板","template-stale":"车身控制模板已过期","template-epoch":"车身控制模板来自旧 CAN 运行代次","template-conflict":"车身控制模板已有活动命令","trunk-unknown":"后备箱状态未知","trunk-changed":"后备箱状态已变化","trunk-cooldown":"后备箱仍在冷却","tx-error":"CAN 发送入队失败","queued":"仅已入队，等待车辆响应","waiting-frame":"已接受，等待下一条真实 0x1F9 帧（尚未入队）","waiting-frunk-frame":"已接受，等待下一条真实 0x273 前备箱帧（尚未入队）","waiting-trunk-frame":"已接受，等待下一条真实 0x3B3 后备箱帧（尚未入队）","waiting-glovebox-frame":"已接受，等待下一条真实 0x3B3 手套箱帧（尚未入队）","pending-busy":"已有请求等待处理","frame-timeout":"等待车身帧超时；未自动重试","epoch-changed":"CAN 运行代次改变，请求已取消；未自动重试","tx-lock-timeout":"发送锁等待超时；未自动重试","expired":"请求已过期；未自动重试","cancelled":"请求已取消；未自动重试","ready":"可请求"};
+// 设备原因码映射为固定中文提示；未知原因采用通用拒绝描述，原代码另列在诊断中。
 function doorReason(code){return doorReasons[code]||"后端拒绝请求"}
+// 将模板年龄、代次、冷却与 SDK 错误组合成可读诊断；frames 控制是否包含原始报文。
 function doorDiagnosticText(d={},frames=false){
   const rows=[];
   const add=(label,value)=>{if(value!==undefined&&value!==null&&value!=='')rows.push(label+': '+value)};
@@ -4388,6 +4484,7 @@ function doorDiagnosticText(d={},frames=false){
   return rows.join(frames?'\n':' · ');
 }
 function showDoorResult(body={},error=null){
+  // pending 表示仍在等模板，sent 表示仅已入队；两者均不能作为物理开门已完成的证据。
   const d=body.diagnostic||(body.reason?body:{}),code=String(body.error||d.reason||error?.message||'unknown');
   const failed=error||(!d.pending&&d.sent!==true);
   const message=d.pending?doorReason(code)+' ['+code+']':failed?"未入队："+doorReason(code)+' ['+code+']'+(error?.status?' · HTTP '+error.status:''):"请求仅已入队，等待车辆响应（不代表已开门）";
@@ -4395,6 +4492,7 @@ function showDoorResult(body={},error=null){
   $('doorDiagnosticText').textContent=doorDiagnosticText({...d,reason:d.reason||code},true);$('doorDiagnostic').hidden=!Object.keys(d).length;
 }
 let doorResultId = null;
+// 根据逐目标 available 位和 reason 决定按钮可用性；后备箱开合还要求已知当前状态。
 function renderDoorControl(s) {
   const last = s.lastDoorAction;
   if (last?.present && (doorResultId === null || last.requestId === doorResultId)) {
@@ -4439,6 +4537,7 @@ for (const b of doorTargets) b.onclick = async () => {
 };
   let doorRevision = 0, doorBusy = false;
   async function refreshDoors() {
+    // 新推送、保存或控制请求都会推进 revision；仅当前展开面板接收本次 HTTP 状态。
     if (doorBusy || S.busy.doors) return;
     const revision = ++doorRevision;
     S.busy.doors = true;
@@ -4453,9 +4552,11 @@ for (const b of doorTargets) b.onclick = async () => {
     if ($('panelDoorControl').open) refreshDoors();
   });
   const doorTimeoutOptions = [15,30,60,180,300,600,900,1800];
+  // 双闪配置需有布尔开关、四门掩码及允许的超时档位，缺任何字段都不能作为可写配置。
   function validDoorSettings(state) {
     return typeof state?.enabled === 'boolean' && Number.isInteger(state.mask) && state.mask >= 0 && state.mask <= 15 && doorTimeoutOptions.includes(state.timeoutSeconds);
   }
+  // 无效状态统一转为 null 并禁用控件；门掩码同步视觉选中和 aria-pressed。
   function renderDoors(state) {
     if (!validDoorSettings(state)) state = null;
     S.doors = state;
@@ -4476,6 +4577,7 @@ for (const b of doorTargets) b.onclick = async () => {
     }
     txt('doorHint', !state ? '等待设备数据' : !enabled ? '已关闭' : selected.join(' · ') || '请选择触发车门');
   }
+  // 自动双闪配置必须完整校验回读值；保存前推进 revision，使较早状态请求不能覆盖新设置。
   async function saveDoors(enabled, mask, timeoutSeconds = S.doors?.timeoutSeconds) {
     if (doorBusy || !S.doors) return;
     doorBusy = true;
@@ -4498,6 +4600,7 @@ for (const b of doorTargets) b.onclick = async () => {
   let driveRevision = 0, driveSaving = false;
   let assistState = null;
   function renderDriveControls(m, a) {
+    // 电机控制仅在后端声明支持且允许时开放关闭选项；已有非零模式仍允许选择恢复原车。
     const select = $('motorMode');
     const valid = [0,1,2].includes(m?.motorMode) && typeof m.motorAllowed === 'boolean' && typeof m.motorSupported === 'boolean';
     const allowed = valid && m.motorSupported && m.motorAllowed;
@@ -4509,6 +4612,7 @@ for (const b of doorTargets) b.onclick = async () => {
     renderAssist(a);
   }
   function renderAssist(a) {
+    // 读取失败时保留上次有效开关值并提示刷新失败；明确不支持但留有旧配置时显示清除入口。
     const valid = typeof a?.supported === 'boolean' && typeof a.enabled === 'boolean';
     if (valid) assistState = a;
     const state = valid ? a : assistState;
@@ -4534,6 +4638,7 @@ for (const b of doorTargets) b.onclick = async () => {
     }
     txt('assistHint', hint);
   }
+  // 电机与限速辅助并行读取；辅助接口 404 单独标记以提示固件缺少路由。
   async function refreshDriveControls() {
     if (driveSaving) return;
     const revision = ++driveRevision;
@@ -4541,6 +4646,7 @@ for (const b of doorTargets) b.onclick = async () => {
     const data = await Promise.all([safe('/api/ultra/drive/stats'),assist]);
     if (revision === driveRevision) renderDriveControls(...data);
   }
+  // 电机/清除旧配置写入统一锁住相关控件，结束后必定回读，不以请求完成直接绘制成功。
   async function saveDriveControl(url) {
     if (driveSaving) return;
     driveSaving = true;
@@ -4550,6 +4656,7 @@ for (const b of doorTargets) b.onclick = async () => {
     catch (e) { toast('请求失败：' + errText(e), true); }
     finally { driveSaving = false; await refreshDriveControls(); }
   }
+  // 限速辅助保存返回状态直接绘制；开启时同步本地 ISA 为关闭，最终解除写入锁。
   async function saveAssist(on) {
     if (driveSaving) throw new Error('正在保存，请稍后重试');
     driveSaving = true;
@@ -4569,6 +4676,7 @@ for (const b of doorTargets) b.onclick = async () => {
   const autoParkUrl = '/api/auto-park/config';
   let parkSaving = false, parkRevision = 0;
   async function refreshAutoPark() {
+    // 自动强驻车要求 ok 与 enabled 类型正确；已有开启配置在硬件不支持时仍允许关闭。
     if (parkSaving) return;
     const revision = ++parkRevision;
     const d = await safe(autoParkUrl);
@@ -4580,6 +4688,7 @@ for (const b of doorTargets) b.onclick = async () => {
   }
 
   let moreConfigAt = 0;
+  // 高频运行状态每轮读取，较静态配置最多缓存十秒；重入只标记再读，旧页结果不更新当前界面。
   async function refreshMoreStatic() {
     if (S.busy.moreStatic) { S.moreAgain = true; return; }
     refreshDriveControls();
@@ -4624,18 +4733,21 @@ for (const b of doorTargets) b.onclick = async () => {
   // ── 0x331 与权益等级配置 ──
 let can331Revision = 0, can331Saving = false;
 function renderCan331Config(d) {
+  // 两个配置字段必须分别是布尔值才开放操作，保存期间统一锁住，避免并发提交相互覆盖。
   for (const [id, field] of [['can331BootSw', 'bootReplay'], ['can331RetrySw', 'retryEnhance']]) {
     const valid = typeof d?.[field] === 'boolean';
     if (valid) setSw(id, d[field]);
     setDisabled(id, can331Saving || !valid);
   }
 }
+// 保存期间或配置代次改变时忽略旧读取，防止刚保存的两个开关被此前请求覆盖。
 async function refreshCan331Config() {
   const revision = can331Revision;
   const d = await safe('/api/can331/config');
   if (revision !== can331Revision || can331Saving) return;
   renderCan331Config(d);
 }
+// 两个开关共享串行写入锁；响应须同时包含布尔字段且目标值一致，才确认配置保存。
 function bindCan331Controls() {
   for (const [id, field, label] of [['can331BootSw', 'bootReplay', '上电补发'], ['can331RetrySw', 'retryEnhance', '免重启增强']]) {
     $(id).onclick = async () => {
@@ -4654,6 +4766,7 @@ function bindCan331Controls() {
   }
 }
 let fsdRevision = 0;
+// 等级配置静默回读：失败保持旧显示，正在用户保存或旧代次响应不落地。
 async function refreshFsdHide() {
   const revision = fsdRevision;
   let d = null;
@@ -4666,16 +4779,19 @@ async function refreshFsdHide() {
   renderFsdHide(d);
 }
 function renderFsdHide(d) {
+  // 回读开启等级改写且 grade 为 3 时显示 FSD，其余回到 EAP 选项；缓存供失败回滚使用。
   S.fsdHide = d;
   $('fsdHideGradeSel').value = d.rewriteGrade && Number(d.grade) === 3 ? '3' : '2';
 
 }
+// 主动刷新使静态缓存过期，并并行刷新基础状态、0x331、自动换挡和权益等级。
 async function refreshMoreAll() {
     moreConfigAt = 0;
     if ($('panelDoorControl').open && !liveFresh('p-more')) { renderDoorControl({}); refreshDoors(); }
     await Promise.all([refreshMoreStatic(), refreshCan331Config(), refreshPowerStats(), refreshFsdHide()]);
   }
 
+  // 集中绑定各功能的配置 API；独立 busy、确认框和保存后回读由各分支负责，通用开关复用 bindToggle。
   function bindMoreControls() {
     bindCan331Controls();
     $('doorHazardEnabled').onclick = () => {
@@ -4845,6 +4961,7 @@ async function refreshMoreAll() {
     }, refreshMoreAll);
     const bmSel = $('hsBrakeSel');
     const bmSw = $('hsBrakeSw');
+    // 动态刹车灯模式以单字段保存，随后完整回读更多页以确认设备采用的模式。
     async function saveBrakeMode(val) {
       await jpost('/api/lighting/update?dynamicBrakeMode=' + val);
       await refreshMoreAll();
@@ -5008,6 +5125,7 @@ async function refreshMoreAll() {
   }
 
   let captureRows = [], captureCursor = 'first';
+  // 抓包游标携带启动、采集代次和末序号；HTTP 与推送重叠时只补未见后缀，无法衔接则重置游标。
   function applyCaptureRecent(recent) {
     if (!Array.isArray(recent?.rows) || !/^\d{1,10}\.\d{1,10}\.\d{1,10}$/.test(recent.cursor) ||
         recent.rows.length > 100 || recent.rows.some(row => !Array.isArray(row) || row.length !== 8)) {
@@ -5035,6 +5153,7 @@ async function refreshMoreAll() {
   }
 
   async function refreshCapture() {
+    // 先读取采集统计，再按游标补最近帧；接收推送会推进版本，较早 HTTP 结果不再覆盖。
     recordBoot331Events(await safe('/api/eap-norestart/stats'));
     if (!S.capShow) return;
     if (S.busy.capture) return;
@@ -5058,6 +5177,7 @@ async function refreshMoreAll() {
 
   let lastCaptureRow;
   function renderCaptureRecent(rows, added = 0) {
+    // 新帧倒序显示；批次可衔接时循环复用旧行节点，减少百行表格持续更新的 DOM 分配。
     const card = $('capRecentCard'), body = $('capRecentBody');
     if (!card || !body) return;
     const recent = rows.length > 100 ? rows.slice(-100) : rows;
@@ -5094,6 +5214,7 @@ async function refreshMoreAll() {
   }
 
   function renderCapture() {
+    // capturing 控制开始/停止入口，samples 决定清空和下载是否可见；采集中禁止更改总线选择。
     const c = S.capture || {};
     const live = !!c.capturing;
     const hasData = Number(c.samples) > 0;
@@ -5123,6 +5244,7 @@ async function refreshMoreAll() {
   }
 
   let captureDownloadHideTimer = null;
+  // 流式累积 CSV 并显示字节/行数进度，校验已知字节长度；连续采集的流式下载还校验行数。
   async function readCaptureCsv(res) {
     const totalRows = Number(res.headers.get('X-P4-CAN-CSV-Rows') || '0');
     const totalBytes = Number(res.headers.get('Content-Length') || '0');
@@ -5167,6 +5289,7 @@ async function refreshMoreAll() {
     return blob;
   }
 
+  // 启动前校验总线掩码、时长和标准 CAN ID，附带手机日内毫秒用于时间显示；开始新轮由设备清缓存。
   function bindCapture() {
     const start = $('capStart');
     if (start) start.addEventListener('click', async () => {
@@ -5274,6 +5397,7 @@ async function refreshMoreAll() {
   let apDirty = false;
 
   function renderSettings() {
+    // 合并系统、车型与 Wi-Fi 三类快照；当前运行值用于概览，dirty 的热点输入保留用户草稿。
     const sys = S.sys || {};
     const prof = S.prof || {};
     const wifi = S.wifi || {};
@@ -5323,6 +5447,7 @@ async function refreshMoreAll() {
   }
 
   async function refreshSettings() {
+    // 此处只读取系统基本信息；热点与引脚详细配置分别使用独立加载流程和控件锁。
     if (S.busy.settings) return;
     S.busy.settings = true;
     try {
@@ -5333,6 +5458,7 @@ async function refreshMoreAll() {
     } finally { S.busy.settings = false; }
   }
 
+  // 配置加载期间用 inert 锁住热点表单；只接受最后一次读取结果，失败时继续禁止提交。
   async function refreshWifiSettings() {
     const body = $('apCard').querySelector('.pwr-card-body');
     body.inert = true;
@@ -5349,6 +5475,7 @@ async function refreshMoreAll() {
   }
 
   async function refreshPinSettings() {
+    // 仅设置页展开引脚卡后加载白名单和当前映射；未拿到完整数据前保持表单 inert。
     const card = $('pinCard');
     if (!card.open || S.page !== 'p-set' || S.busy.pinDetails) return;
     const body = card.querySelector('.pwr-card-body');
@@ -5370,6 +5497,7 @@ async function refreshMoreAll() {
     if ($('apCard').open && !S.wifi?.ok && !S.busy.wifiSettings && S.page === 'p-set') refreshWifiSettings();
   });
 
+  // 可选 GPIO 来自设备白名单；dirty 表单保留用户选择，概览展示当前生效映射而非尚未保存值。
   function fillPins(p) {
     const allowed = Array.isArray(p.allowedPins) ? p.allowedPins : [];
     const active = p.active || {};
@@ -5402,10 +5530,12 @@ async function refreshMoreAll() {
   let pinScanLatest = {state: 'idle'};
   let pinScanPosting = false;
 
+  // 提交扫描与设备报告 running 都视为忙，防止请求刚发出时出现可编辑窗口。
   function pinScanBusy() {
     return pinScanPosting || pinScanLatest.state === 'running';
   }
 
+  // 扫描期间统一提示并阻止保存/恢复默认，避免同时修改引脚映射。
   function pinScanBlockEdit() {
     if (!pinScanBusy()) return false;
     toast('等检测跑完');
@@ -5413,6 +5543,7 @@ async function refreshMoreAll() {
   }
 
   function pinScanSuggestion(s) {
+    // 完成状态还必须有三路命中和三项整数 TX/RX 数组，才允许将建议填入表单。
     if (!s || s.state !== 'done' || !Array.isArray(s.hits) || s.hits.length < 3) return null;
     const m = s.suggested;
     if (!m || !Array.isArray(m.tx) || !Array.isArray(m.rx) ||
@@ -5421,12 +5552,14 @@ async function refreshMoreAll() {
     return m;
   }
 
+  // 缺少扫描对象时回到 idle，再由唯一绘制函数更新进度、命中与建议。
   function renderScan(scan) {
     pinScanLatest = scan && typeof scan === 'object' ? scan : {state: 'idle'};
     paintPinScan();
   }
 
   function paintPinScan() {
+    // 请求已发但状态尚未回读时显示临时 running；扫描结束后区分完整映射与无跳变休眠提示。
     const start = $('pinScanStart');
     if (!start) return;
     const s = pinScanPosting && pinScanLatest.state !== 'running'
@@ -5460,6 +5593,7 @@ async function refreshMoreAll() {
     $('pinScanApply').disabled = !m || running;
   }
 
+  // 只发送一次启动请求；202/409 均继续等待设置页轮询，其他状态显示后端错误。
   async function startPinScan() {
     if (pinScanBusy()) return;
     pinScanPosting = true;
@@ -5489,6 +5623,7 @@ async function refreshMoreAll() {
   }
 
   function applyPinScanSuggestion() {
+    // 这里只填入草稿，不调用保存 API；所有六个建议值必须先通过当前下拉白名单校验。
     if (pinScanBlockEdit()) return;
     const m = pinScanSuggestion(pinScanLatest);
     if (!m) return;
@@ -5516,6 +5651,7 @@ async function refreshMoreAll() {
     toast('已填入建议，请确认后保存');
   }
 
+  // 用捕获阶段拦截保存/默认按钮，与原有业务 click 绑定共存；扫描忙时终止后续监听器。
   function bindPinScan() {
     const start = $('pinScanStart');
     if (!start) return;
@@ -5533,6 +5669,7 @@ async function refreshMoreAll() {
     paintPinScan();
   }
 
+  // 将三组映射序列化为设备接口要求的 tx1/rx1 至 tx3/rx3 查询字段。
   function pinParams(map) {
     const q = new URLSearchParams();
     for (let i = 0; i < 3; i++) {
@@ -5542,6 +5679,7 @@ async function refreshMoreAll() {
     return q;
   }
 
+  // 从六个下拉框按总线编号收集 TX/RX；范围和互斥最终仍由设备保存接口验证。
   function readPins() {
     const tx = [], rx = [];
     document.querySelectorAll('.pinSel').forEach(sel => {
@@ -5552,6 +5690,7 @@ async function refreshMoreAll() {
     return { tx, rx };
   }
 
+  // 自动换挡表单保存最近一次完整配置；数值单位在 pwrIntIds 中定义，编辑集合阻止推送覆盖输入。
   let pwrSaved=null, pwrHasData=false, pwrBusy=false, pwrGeneration=0;
   let pwrPolling=false, pwrLastPollAt=-Infinity;
   const ssEditing=new Set();
@@ -5608,13 +5747,16 @@ async function refreshMoreAll() {
     'ssDiagScrollCredit','ssDiagSteer','ssDiagPending','ssDiagLast','ssDiagCounts'
   ];
 
+  // 自动换挡响应只有显式 ok 为 true 才视为有效，存在对象本身不足以开放编辑。
   function pwrOk(s){return !!s&&s.ok===true;}
+// 用户指定协议优先；自动模式先看当前活动协议，再以探测硬件代次判断 V12 控件。
 function pwrUsesV12(s,mode){
   if(mode!==0)return mode===2;
   const active=Number(s?.activeProtocol);
   if(active===1||active===2)return active===2;
   return Number(s?.detectedHardwareGen)===12;
 }
+// 完整配置必须包含全部布尔、整数和选择字段，避免用只有诊断字段的响应覆盖表单。
 function pwrConfigComplete(s){
   if(!s||typeof s!=='object')return false;
   for(const id of pwrBoolIds)if(typeof s[id]!=='boolean')return false;
@@ -5622,20 +5764,29 @@ function pwrConfigComplete(s){
   for(const key of Object.values(pwrSelectKeys))if(!Number.isFinite(Number(s[key])))return false;
   return true;
 }
+  // 读取当前开关视觉目标值，用于组成提交参数和决定相关子区可见性。
   function pwrOn(id){return $(id).classList.contains('on');}
+  // 所有自动换挡写入共用状态准入：已读完整配置、没有保存中且目标控件未禁用。
   function pwrCanWrite(el){return pwrHasData&&!pwrBusy&&!el.disabled;}
+  // 诊断标量统一将缺失值显示为占位，保留零值本身。
   function pwrValue(v){return v==null?'—':String(v);}
+  // 目标挡位使用独立表，非法或未知目标回到占位。
   function pwrTarget(v){return pwrTargetNames[Number(v)]||'—';}
+  // 后端短横线占位转为页面统一长横线，其他诊断文字保持不变。
   function pwrDashText(v){return v==='-'?'—':v;}
+  // 已知门控原因编号映射文案，未知编号仍显示原值便于识别固件差异。
   function pwrBlock(v){return pwrBlocks[Number(v||0)]??pwrValue(v);}
+  // 接口角度以十分之一度保存；界面固定显示一位小数并附单位。
   function pwrAngle(v){return v==null?'—':(Number(v)/10).toFixed(1)+'°';}
 
+  // 自动换挡专用开关同步类名与 ARIA；保存互斥由整个卡片的锁处理。
   function pwrSetSwitch(id,on){
     const el=$(id);
     el.classList.toggle('on',on);
     el.setAttribute('aria-checked',String(on));
   }
 
+  // 只回填整数接口值，按字段倍率转换为显示单位，避免把缺失配置转成零。
   function pwrFillNumber(id,s){
     const el=$(id), scale=pwrIntIds[id][2], v=s?.[id];
     if(!Number.isInteger(v))return;
@@ -5643,6 +5794,7 @@ function pwrConfigComplete(s){
     if(el.value!==value)el.value=value;
   }
 
+  // 锁定整卡输入并移除详情标题的键盘焦点；解锁时恢复标准交互及可访问性属性。
   function pwrSetLocked(locked){
     const card=$('powerCard');
     card.dataset.pwrLocked=locked?'1':'0';
@@ -5660,6 +5812,7 @@ function pwrConfigComplete(s){
     }
   }
 
+  // 根据功能开关/协议/预设显示对应设置；保护编辑时不折叠当前有焦点输入所在区域。
   function syncPowerVisibility(s,protectEdit=false){
     const mode=Number($('gearProtocolMode').value||0);
     const showV12=pwrUsesV12(s,mode);
@@ -5682,6 +5835,7 @@ function pwrConfigComplete(s){
   }
 
   function renderPowerDiagnostics(s){
+    // 按实际协议选择 V12 探头/雷达或 V13/V14 PARTY 状态，并展示模板、门控与车端挡位确认诊断。
     const active=Number(s.activeProtocol||0), hw=Number(s.detectedHardwareGen||0);
     const proto=active===1?'V13/V14':active===2?'V12'
       :hw===13?'V13/V14（等待换挡信号）':hw===12?'V12（等待换挡信号）':'正在识别换挡信号…';
@@ -5740,6 +5894,7 @@ function pwrConfigComplete(s){
   }
 
   function renderPowerCard(s,force=false){
+    // 没有完整状态时锁卡并清理编辑集合；正常推送保护焦点输入，force 用于保存结束后统一回填。
     const ready=pwrOk(s);
     const state=!ready?'connecting':s.topologySupported===false?'unsupported'
       :s.suspended?'suspended':s.enabled===false?'off':'running';
@@ -5780,6 +5935,7 @@ function pwrConfigComplete(s){
   }
 
   async function refreshPowerStats(){
+    // HTTP 回退最多每 1.5 秒一次；保存推进 generation，旧轮询返回后不应用。
     if(!$('powerCard')||pwrBusy||pwrPolling)return;
     const now=performance.now();
     if(now-pwrLastPollAt<1500)return;
@@ -5797,12 +5953,14 @@ function pwrConfigComplete(s){
     if(pwrBusy||generation!==pwrGeneration)return;
     applyPowerStats(s);
   }
+  // 只有成功且字段齐全时替换最后确认快照，缺失状态使表单锁定而非填入默认值。
   function applyPowerStats(s){
     pwrHasData=pwrOk(s)&&pwrConfigComplete(s);
     if(pwrHasData)pwrSaved=s;
     renderPowerCard(pwrHasData?pwrSaved:null);
   }
 
+  // 自动换挡写入统一串行化并推进代次，确认返回完整配置才恢复可编辑；结果不确定时锁住并重新读取。
   async function submitPowerParams(params,successMsg='',confirmOptions=null){
     if(!pwrHasData||pwrBusy)return false;
     const before=pwrSaved;
@@ -5846,6 +6004,8 @@ function pwrConfigComplete(s){
   }
 
   function bindPowerCard(){
+    // 每个控件只绑定一次；数字按接口倍率转换为整数，超声波阈值还需满足偏近不小于太近。
+    // 推荐默认批量关闭自动换挡等可选入口；灵敏/平顺预设交给后端统一应用。
     const card=$('powerCard');
     if(!card||card.dataset.pwrBound==='1')return;
     card.dataset.pwrBound='1';
@@ -5941,6 +6101,8 @@ function pwrConfigComplete(s){
   // 在现有 bindSettings() 函数体中调用：bindPowerCard();
   // 在现有 async refreshSettings() 函数体中追加：await refreshPowerStats();
 
+  // 设置事件包括 OTA、热点、管理密码、主题和引脚；OTA 上传进度仅表示传输量，成功以 JSON ok 为准。
+  // 管理密码提交前按 UTF-8 字节数校验，完成后清空三个密码框；热点表单通过 apDirty 保留未提交内容。
   function bindSettings() {
     bindPinScan();
     bindPowerCard();
@@ -5976,6 +6138,7 @@ function pwrConfigComplete(s){
       x.timeout = 180000;
       let otaSettled = false;
       const otaFail = (tag, name, msg) => {
+        // settled 使超时、中断和完成回调互斥，避免同一次上传多次更新成功/失败状态。
         if (otaSettled) return;
         otaSettled = true;
         S.otaBusy = false;
@@ -5994,6 +6157,7 @@ function pwrConfigComplete(s){
         txt('otaName', '上传中 ' + p + '%');
       };
       x.onload = async () => {
+        // 只有 HTTP 200 且业务 ok 才进入完成重启提示；其余保留文件选择便于用户核对后重试。
         if (otaSettled) return;
         otaSettled = true;
         let d = null;
@@ -6201,6 +6365,7 @@ function pwrConfigComplete(s){
     });
   }
 
+  // 关于页以固件系统快照填充内核、构建、UID/VIN 和 Hosted 版本，界面版本使用源页标识。
   function renderAbout() {
     const sys = S.sys || {};
     txt('aboutVer', 'v3.29.3纯净版Plus');
@@ -6211,6 +6376,7 @@ function pwrConfigComplete(s){
     txt('aboutHosted', sys.hostedC6Version || sys.hostedHostVersion || '—');
   }
 
+  // 遥控动作表只提供代码和文案；选项按后端能力禁用，最终是否合法仍由保存接口检查。
   const remoteActions = [['none','无动作'],['noa_cancel','取消 NOA 变道'],['left_blinker','左转向灯'],['right_blinker','右转向灯'],['tlssc_toggle','切换红灯停车'],['enhanced_assist_toggle','切换增强辅助'],['camera_toggle','切换摄像头显示'],['vehicle_lock','锁车'],['mirror_toggle','折叠/展开后视镜'],['battery_preheat','切换电池预热'],
     ...[1,2,3,5,10].flatMap(n => {
       const suffix = n === 1 ? '' : '_' + n;
@@ -6219,12 +6385,13 @@ function pwrConfigComplete(s){
     ['wifi_on','开启 Wi-Fi'],['wifi_off','关闭 Wi-Fi'],
     ['high_beam_strobe_toggle','远光爆闪开始/停止'],
     ['high_beam_toggle','远光灯开关'],['high_beam_strobe','远光灯爆闪'],
-    ...[1,2,3,5,10].map(n => [n === 3 ? 'high_beam_triple' : 'high_beam_flash_'+n,`远光灯闪 ${n} 次（间隔 200 ms）`]),
+    ...[1,2,3,5,10].map(n => [n === 3 ? 'high_beam_triple' : 'high_beam_flash_'+n,`远光灯闪 ${n} 次`]),
     ['front_fog','前雾灯开关'],['front_fog_strobe','前雾灯爆闪'],['front_fog_pilot','前雾灯领航'],
     ['rear_fog','后雾灯开关'],['rear_fog_strobe','后雾灯爆闪'],['rear_fog_pilot','后雾灯领航'],
     ['door_front_left','打开左前门'],['door_front_right','打开右前门'],['door_rear_left','打开左后门'],['door_rear_right','打开右后门'],
     ['door_frunk','打开前备箱'],['door_trunk','后备箱开合'],['door_glovebox','打开手套箱']];
   let remoteState, remoteLearn, remoteReading = false, remoteSaving = false, remoteVersion = 0;
+  // 遥控动态 UI 的小型 DOM 工厂：文本使用 textContent，不把别名或地址当作 HTML。
   function remoteNode(parent, type, cls, text) {
     const node = document.createElement(type);
     node.className = cls;
@@ -6232,10 +6399,12 @@ function pwrConfigComplete(s){
     parent.append(node);
     return node;
   }
+  // 取消 prompt 保留 null；其他输入去首尾空白后按 Unicode 码点截取六字。
   function remoteAlias(value) {
     return value === null ? null : [...value.trim()].slice(0, 6).join('').trimEnd();
   }
   function remoteLearningStatus(learn, devices) {
+    // 待添加键位从学习掩码扣除同 MAC 已注册键，避免重复保存已有键或错误更改原动作。
     const existing = devices.find(d => d.address === learn.address);
     const pending = learn.keys & ~(existing?.keys || 0);
     const numbers = mask => Array.from({length:9}, (_,i)=>i+1).filter(k => mask & (1 << (k-1))).join('、');
@@ -6246,6 +6415,7 @@ function pwrConfigComplete(s){
     return {existing, pending, text:parts.join(' · ')};
   }
   async function deleteRemote(d) {
+    // 多键遥控先构造复选区域，至少选择一键才开放确认；全选等价于删除整个注册项。
     const multi = (d.keys & (d.keys - 1)) !== 0;
     const choices = multi ? document.createElement('div') : null;
     let selected = multi ? 0 : d.keys;
@@ -6270,6 +6440,7 @@ function pwrConfigComplete(s){
     if (confirmed && selected) saveRemote('delete', {address:d.address, keys:selected});
   }
   function renderRemotes({devices, mirrorSupported, beamSupported, lockSupported}) {
+    // 使用 DOM textContent 构造设备卡片，按每个已注册键生成单击/双击选择框并即时保存。
     const list = $('remoteDevices');
     list.replaceChildren();
     for (const d of devices) {
@@ -6303,6 +6474,7 @@ function pwrConfigComplete(s){
     }
   }
   function renderRemoteLock(d) {
+    // 锁车以设备请求状态与发送计数解释结果；queued 文案保持等待车辆执行，不当作已锁车。
     const labels = {none:'尚无请求', never:'尚无请求', queued:'已入队，等待车辆执行', 'request-queued':'请求已接收（模拟，未发送）',
       'waiting-frame':'等待接收车辆报文', 'waiting-park':'等待确认 P 挡', 'template-conflict':'车辆报文冲突，继续等待',
       timeout:'等待超时，请重新按键', moving:'车辆正在移动，请停车后重试', 'not-parked':'车辆不在 P 挡', summon:'召唤中，无法锁车',
@@ -6316,6 +6488,8 @@ function pwrConfigComplete(s){
       (d.lockTxError ? ' · 错误 ' + d.lockTxError : '') + ' · 请求 ' + (d.lockRequests || 0) +
       ' / 发送入队 ' + (d.lockTxOk || 0) + ' / 发送失败 ' + (d.lockTxFail || 0));
   }
+  // 遥控页读完整注册表，其他页只取通知；学习以开始时序号为界累积同 MAC 的九位键掩码。
+  // remoteVersion 隔离学习/保存前的旧响应；读取失败禁用学习与监听控件，避免凭旧状态提交。
   async function refreshRemote() {
     if (remoteSaving || remoteReading) return;
     const noticeOnly = S.page !== 'p-remote';
@@ -6360,6 +6534,7 @@ function pwrConfigComplete(s){
       $('remoteListen').disabled = $('remoteLearn').disabled = $('remoteSave').disabled = true;
     } finally { remoteReading = false; }
   }
+  // 所有遥控写入共用串行锁和 inert 区域；成功后退出学习，最终重新读取注册表确认页面状态。
   async function saveRemote(route, params) {
     if (remoteSaving) return;
     remoteSaving = true;
@@ -6378,6 +6553,7 @@ function pwrConfigComplete(s){
     }
   }
 
+  // 健康卡片展示设备采样和持久化标志；重启前快照与当前启动数据分开显示，诊断线索不当作故障结论。
   function renderBoard(d, ws) {
     const service = {running:'运行中',sleeping:'休眠中',stopped:'未启动'}[ws?.wsState] || '状态未知';
     txt('boardWsService', service + (Number.isInteger(ws?.wsClients) ? ' · ' + ws.wsClients + ' 个连接' : ''));
@@ -6445,6 +6621,7 @@ function pwrConfigComplete(s){
 
   let boardRevision = 0, boardClearing = false;
   async function refreshBoard(clear = false) {
+    // 清空前确认且保留启动总数；并行读取健康、连接与可选诊断，revision 阻止旧读取覆盖清空结果。
     if (boardClearing) return;
     if (clear && !confirm('清空最近 12 次重启记录？启动总次数将保留，清空后不可恢复。')) return;
     const revision = ++boardRevision;
@@ -6472,6 +6649,7 @@ function pwrConfigComplete(s){
   }
 
   function renderBattery(b) {
+    // 电压、温度、SOC 与功率分别使用后端 freshness 标志；有效性不足时清为占位而非沿用旧读数。
     const put = (id, valid, value, digits, unit, suffix = '') => {
       $(id).textContent = valid && Number.isFinite(value) ? value.toFixed(digits) + ' ' + unit + suffix : '—';
     };
@@ -6492,6 +6670,7 @@ function pwrConfigComplete(s){
     renderBatteryFlow('detailKw', b.powerFresh, b.powerKw, 2, 'kW');
   }
 
+  // 电芯原始单位为 0.1 mV，最多显示 108 组；只比较合法已收到组，缓存内容相同时跳过 DOM 重建。
   function renderCells(raw) {
     const cells = Array.isArray(raw) ? raw.slice(0,108) : [];
     const valid = v => Number.isInteger(v) && v >= 15000 && v <= 50000;
@@ -6520,6 +6699,7 @@ function pwrConfigComplete(s){
 
   let heatData, heatEditing = false, heatSaving = false, heatVersion = 0;
   function renderHeat(d) {
+    // 预热请求开启、实际发送、受限和自动关闭原因分别显示；温度/定子功率使用各自年龄门限。
     heatData = d?.ok ? d : null;
     $('heatEnabled').disabled = !heatData || (!d.enabled && !d.supported);
     $('heatSave').disabled = !heatData || !d.supported || !heatEditing;
@@ -6533,6 +6713,7 @@ function pwrConfigComplete(s){
     txt('heatPower', fresh ? d.statorHeatKw.toFixed(2)+' kW' : '—');
     txt('heatHint', d.blocked ? '限制原因：'+d.blockedReason : '请求状态不代表车辆已开始加热。');
   }
+  // 预热保存期间锁住整卡并推进版本，避免旧轮询回写；目标温度成功提交后才清除编辑标志。
   async function saveHeat(path) {
     if (heatSaving || !heatData) return;
     heatSaving = true; ++heatVersion; $('heatCard').inert = true;
@@ -6546,6 +6727,7 @@ function pwrConfigComplete(s){
   }
   let batteryBusy = false, cellsAt = 0;
   async function refreshBattery() {
+    // 电芯数组至多五秒请求一次；首次空数组不启动冷却计时，后续继续读取被动采集结果。
     if (batteryBusy) return;
     batteryBusy = true;
     const version = heatVersion;
@@ -6563,6 +6745,7 @@ function pwrConfigComplete(s){
     }
   }
 
+  // 优先展示现有系统快照，再补读完整系统接口；读取失败仍保留上次可用信息。
   async function refreshAbout() {
     if (S.sys) renderAbout();
     const sys = await safe('/api/system/stats');
@@ -6574,6 +6757,7 @@ function pwrConfigComplete(s){
   let themeMode = 'light';
   systemTheme.addEventListener('change', () => { if (themeMode === 'system') applyTheme(themeMode); });
   function applyTheme(mode) {
+    // 固定主题或跟随系统只改根属性与浏览器主题色；持久化由主题按钮事件处理。
     themeMode = ['light', 'dark', 'system'].includes(mode) ? mode : 'light';
     const dark = themeMode === 'dark' || (themeMode === 'system' && systemTheme.matches);
     const root = document.documentElement;
@@ -6581,6 +6765,7 @@ function pwrConfigComplete(s){
     txt('themeTag', themeMode === 'system' ? '跟随系统' : dark ? '深色' : '浅色');
     $('themeColor').content = getComputedStyle(root).getPropertyValue('--top-bg').trim();
   }
+  // 浏览器存储不可用时使用浅色默认；恢复偏好后同步主题分段按钮的选中状态。
   function initTheme() {
     let mode = 'light';
     try { mode = localStorage.getItem('p4ui.theme') || 'light'; } catch (_) {}
@@ -6593,6 +6778,7 @@ function pwrConfigComplete(s){
   let confirmResolve = null;
   const confirmQueue = [];
 
+  // 绘制队首确认请求：可选复选区域先禁用确认，危险/警告参数控制卡片与按钮样式。
   function drawConfirm(opts, resolve) {
     confirmResolve = resolve;
     txt('confirmTitle', opts.title || '确认操作');
@@ -6612,6 +6798,7 @@ function pwrConfigComplete(s){
     if (sc) sc.classList.add('show');
   }
 
+  // Promise 确认请求排队展示，关闭时解析当前结果再显示下一项，避免多个异步操作共用一个回调。
   function askConfirm(opts) {
     return new Promise((resolve) => {
       if (confirmResolve) {
@@ -6622,6 +6809,7 @@ function pwrConfigComplete(s){
     });
   }
 
+  // 先清空当前 resolver 再解析 Promise，随后取队首继续展示，关闭无请求时安全忽略。
   function closeConfirm(value) {
     const sc = $('confirmScreen');
     if (sc) sc.classList.remove('show');
@@ -6632,6 +6820,7 @@ function pwrConfigComplete(s){
     if (next) drawConfirm(next.opts, next.resolve);
   }
 
+  // 仅展示等待层；具体是否刷新页面由触发操作决定，避免热点地址变化时盲目重载旧地址。
   function showRebootScreen(title, sub, hint) {
     txt('rebootTitle', title || '正在重启');
     txt('rebootSub', sub || '');
@@ -6640,15 +6829,18 @@ function pwrConfigComplete(s){
     if (el) el.classList.add('show');
   }
 
+  // 显示热点断开后的本地说明层，不依赖设备仍可联网。
   function showWifiOffScreen() {
     const el = $('wifiOffScreen');
     if (el) el.classList.add('show');
   }
 
+  // 将动态日志内容中的五类 HTML 特殊字符转义，供有限的字符串表格模板使用。
   function btEsc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  // 设备操作均经二次确认再 POST；热点关闭可能先断开网络，只有明确 HTTP 错误才判定该请求失败。
   function bindDeviceActions() {
     const sc = $('confirmScreen');
     if (sc) sc.addEventListener('click', (ev) => { if (ev.target === sc) closeConfirm(false); });
@@ -6733,7 +6925,9 @@ function pwrConfigComplete(s){
   }
 
   function initBack() {
+    // 左手偏好只影响浮动按钮位置；横向返回手势排除输入控件、弹层与可横向滚动区域。
     const hand = $('backHand');
+    // 左手开关同时更新 body 布局属性、视觉类和 aria-checked。
     function apply(left) {
       document.body.dataset.backHand = left ? 'left' : 'right';
       hand.classList.toggle('on', left);
@@ -6790,6 +6984,7 @@ function pwrConfigComplete(s){
     }, {capture:true, passive:false});
   }
 
+  // 绑定主导航、详情入口、遥控学习和预热入口；初始 hash 只在已知页面映射中解析。
   function initNav() {
     $('heatTarget').oninput = () => { heatEditing = true; $('heatSave').disabled = !heatData?.supported; };
     $('heatSave').onclick = () => {
@@ -6832,6 +7027,7 @@ function pwrConfigComplete(s){
   }
 
   function initHomeControls() {
+    // 初始化容量预设和自定义入口；保存自定义值前归一化输入并按一位小数提交，自动模式发送零。
     bindEnhancedAssist();
 
     const init = $('battInit');
@@ -6942,6 +7138,7 @@ function pwrConfigComplete(s){
   }
 
   let uiChecking = false, uiReloading = false, uiUpdateNotified = false;
+  // 定期 HEAD 读取界面版本；有写入、脏表单、确认框、座椅动作或首次配置时延后自动刷新。
   async function checkUiUpdate() {
     const version = $('uiVersion')?.content;
     if (document.hidden || uiChecking || uiReloading || !/^[a-f0-9]{16}$/.test(version || '')) return;
@@ -6963,6 +7160,8 @@ function pwrConfigComplete(s){
     finally { clearTimeout(timer); uiChecking = false; }
   }
 
+  // 轮询按可见性、当前页面和推送新鲜度分流；不同 busy/版本号负责防止重入与过期响应覆盖。
+  // 首页与业务状态以一秒调度为主，设置三秒、换挡回退 1.5 秒、界面版本十五秒检查。
   function startPolling() {
     tickUptime();
     const DATA_REFRESH_MS = 1000;
@@ -7027,16 +7226,20 @@ function pwrConfigComplete(s){
   }
 
   function bindButtonPress() {
+    // 全局指针/键盘事件只附加按压动画类，不触发业务请求；取消动作去掉按压态而不播放回弹。
     let pressed = null;
+    // 动画只用于可操作的普通按钮，排除禁用按钮与自带滑块效果的开关。
     function canPress(btn) {
       return btn && !btn.disabled && !btn.classList.contains('sw');
     }
+    // 按下时取消旧回弹并记录当前按钮，供全局释放事件收尾。
     function press(btn) {
       if (!canPress(btn)) return;
       btn.classList.remove('press-pop');
       btn.classList.add('press-down');
       pressed = btn;
     }
+    // 释放移除按压类；正常抬起强制重启动画，取消事件仅清理状态。
     function release(btn, bounce) {
       if (!btn) return;
       btn.classList.remove('press-down');
@@ -7070,6 +7273,7 @@ function pwrConfigComplete(s){
     });
   }
 
+  // 先建立主题和事件绑定，再执行车型启动门；只有正常车型配置才启动普通状态轮询。
   async function init() {
     initTheme();
     bindButtonPress();
