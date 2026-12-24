@@ -851,6 +851,9 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   window.__t2PreviewSetAp=next=>{nativeSetAp(next);summon.apActive=apActive;};
   const savedKey='p4canDemoSimulationSettings';
   let saved={};try{saved=JSON.parse(localStorage.getItem(savedKey)||'{}')}catch(e){}
+  const can331Key='p4canEditionCan331Config';
+  let storedCan331={};try{storedCan331=JSON.parse(localStorage.getItem(can331Key)||'{}')||{};}catch(_){}
+  let can331={bootReplay:typeof storedCan331.bootReplay==='boolean'?storedCan331.bootReplay:true,retryEnhance:typeof storedCan331.retryEnhance==='boolean'?storedCan331.retryEnhance:true};
   const bluetooth={ok:true,enabled:editionPreview||saved.bluetoothEnabled!==false,active:editionPreview||saved.bluetoothEnabled!==false,pending:false};
   if(editionPreview){
     const updateWifiMode=bluetoothOnly=>Object.assign(wifi,{wifiMode:bluetoothOnly?'bluetooth-only':'ap',bluetoothOnlySaved:bluetoothOnly,wifiEnabled:!bluetoothOnly,wifiFallbackReason:'',wifiApError:''});
@@ -940,21 +943,38 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   for(let n=1;n<=3;n++)Object.assign(homeFast.cantraffic,{['can'+n+'State']:1,['can'+n+'Ready']:true,['can'+n+'TrafficSeen']:true,['can'+n+'TrafficOnline']:true,['can'+n+'TrafficAgeMs']:n*8});
   window.__t2DemoRequests=[];
   let doorOpened=0,doorTrunk=2,doorWaitUntil=0,doorRequestId=0,doorLast={present:false,reason:"none"};
+  const doorPendingRequests=Array(7).fill(null),doorWaitUntilByPart=Array(7).fill(0),doorNextFrameAt=[0,0,0];
+  const doorGroup=part=>editionPreview?part:0;
+  const doorSlot=part=>part<4?0:part===4?1:2;
+  const doorCooldown=part=>editionPreview?doorWaitUntilByPart[part]||0:doorWaitUntil;
+  const doorWaitReason=part=>part<4?"waiting-frame":part===4?"waiting-frunk-frame":part===5?"waiting-trunk-frame":"waiting-glovebox-frame";
+  const doorCommand=part=>part<4?["6000000000000000","0018000000000000","0003000000000000","00C0000000000000"][part]:part===4?"2000000000000000":part===5?"0200000000000000":"0100000000000000";
+  const doorReadyReason=part=>doorPendingRequests[doorGroup(part)]?"pending-busy":editionPreview&&Date.now()<doorCooldown(part)?part===5&&doorCooldown(part)-Date.now()<=4100?"trunk-cooldown":"cooldown":"ready";
   const doorTimeoutOptions=[15,30,60,180,300,600,900,1800];
   const savedDoors=editionPreview?saved.doors:null;
   const doorSettings=editionPreview?{enabled:savedDoors?.enabled===true,mask:Number.isInteger(savedDoors?.mask)&&savedDoors.mask>=0&&savedDoors.mask<=15?savedDoors.mask:0,timeoutSeconds:doorTimeoutOptions.includes(savedDoors?.timeoutSeconds)?savedDoors.timeoutSeconds:300}:{enabled:false,mask:0,timeoutEnabled:true};
-  // A simulated next body frame arrives after 120 ms; disable it to exercise expiry.
+  // Simulated next frames arrive after 120 ms. Only queue acceptance is modeled.
   window.previewDoorFrames=true;
+  window.previewGloveboxFrames=true;
   function settleDoorRequest(){
-    if(!doorLast.pending)return;
-    const elapsed=Date.now()-doorLast.requestedAtMs;
-    if(elapsed>=1000)doorLast={...doorLast,pending:false,sent:false,reason:"frame-timeout",completedAtMs:Date.now()};
-    else if(window.previewDoorFrames&&elapsed>=120){doorWaitUntil=Date.now()+900;doorLast={...doorLast,pending:false,sent:true,reason:"queued",commandHex:"0100000000000000",completedAtMs:Date.now(),cooldownMs:900}}
+    for(const pending of doorPendingRequests.filter(Boolean).sort((a,b)=>a.requestId-b.requestId)){
+      const group=doorGroup(pending.part);
+      const now=Date.now(),elapsed=now-pending.requestedAtMs;
+      let result;
+      if(elapsed>=1000)result={...pending,pending:false,sent:false,reason:"frame-timeout",completedAtMs:now};
+      else if((pending.part===6?window.previewGloveboxFrames:window.previewDoorFrames)&&elapsed>=120&&now>=doorNextFrameAt[doorSlot(pending.part)]){
+        const cooldown=editionPreview&&pending.part===5?5000:900;
+        if(editionPreview)doorWaitUntilByPart[pending.part]=now+cooldown;else doorWaitUntil=now+cooldown;
+        doorNextFrameAt[doorSlot(pending.part)]=now+120;
+        result={...pending,pending:false,sent:true,reason:"queued",commandHex:doorCommand(pending.part),completedAtMs:now,cooldownMs:cooldown};
+      }
+      if(result){doorPendingRequests[group]=null;doorLast=result;}
+    }
   }
-  function doorDiagnostic(part,reason="ready"){return {part,bus:model===1?1:0,canId:part<4?0x1f9:part===4?0x273:0x3b3,reason,templateAgeMs:25,templateEpoch:1,currentEpoch:1,cooldownMs:Math.max(0,doorWaitUntil-Date.now()),txError:0,templateHex:"0000000000000000",commandHex:reason==="queued"?"0100000000000000":"",present:false,sent:reason==="queued",requestedAtMs:Date.now()}}
+  function doorDiagnostic(part,reason="ready"){return {part,bus:model===1?1:0,canId:part<4?0x1f9:part===4?0x273:0x3b3,reason,templateAgeMs:25,templateEpoch:1,currentEpoch:1,cooldownMs:Math.max(0,doorCooldown(part)-Date.now()),txError:0,templateHex:"0000000000000000",commandHex:reason==="queued"?doorCommand(part):"",present:false,sent:reason==="queued",requestedAtMs:Date.now()}}
   window.__p4PreviewDoorApi=(path,params)=>{
     settleDoorRequest();
-    if(path==="/api/doors/status")return send({open:doorOpened,valid:15,parked:true,trunk:doorTrunk,available:127,...doorSettings,lastDoorAction:doorLast,doorActionReasons:Array.from({length:7},(_,part)=>doorDiagnostic(part,doorLast.pending?"pending-busy":"ready"))});
+    if(path==="/api/doors/status")return send({open:doorOpened,valid:15,parked:true,trunk:doorTrunk,available:127,...doorSettings,lastDoorAction:doorLast,doorActionReasons:Array.from({length:7},(_,part)=>doorDiagnostic(part,doorReadyReason(part)))});
     if(path==="/api/doors/settings"){
       if(editionPreview){
         const fail=(error,status=400)=>new Response(JSON.stringify({error}),{status,headers:{"Content-Type":"application/json"}});
@@ -972,11 +992,15 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     }
     if(path!=="/api/doors/control")return null;
     const raw=params.get("part"),part=raw===null?NaN:Number(raw);
-    const reason=!Number.isInteger(part)||part<0||part>6?"invalid-part":doorLast.pending?"pending-busy":Date.now()<doorWaitUntil?"cooldown":part<4?"waiting-frame":"queued";
-    const diagnostic={...doorDiagnostic(Number.isInteger(part)?part:255,reason),present:true,accepted:["queued","waiting-frame"].includes(reason),pending:reason==="waiting-frame",requestId:++doorRequestId,completedAtMs:0};
+    const expected=Number(params.get("state"));
+    const invalid=!Number.isInteger(part)||part<0||part>6;
+    const gate=invalid?"invalid-part":!editionPreview&&Date.now()<doorWaitUntil?"cooldown":doorReadyReason(part);
+    const reason=gate!=="ready"?gate:editionPreview&&part===5&&![1,2].includes(expected)?"invalid-state":editionPreview&&part===5&&expected!==doorTrunk?"trunk-changed":editionPreview||part<4?doorWaitReason(part):"queued";
+    const pending=reason.startsWith("waiting-");
+    const diagnostic={...doorDiagnostic(Number.isInteger(part)?part:255,reason),present:true,accepted:reason==="queued"||pending,pending,requestId:++doorRequestId,completedAtMs:0};
     if(!diagnostic.accepted)return new Response(JSON.stringify({error:reason,...diagnostic}),{status:reason==="invalid-part"?400:409,headers:{"Content-Type":"application/json"}});
     doorLast=diagnostic;
-    if(doorLast.pending)return new Response(JSON.stringify(doorLast),{status:202,headers:{"Content-Type":"application/json"}});
+    if(doorLast.pending){doorPendingRequests[doorGroup(part)]=doorLast;return new Response(JSON.stringify(doorLast),{status:202,headers:{"Content-Type":"application/json"}});}
     doorWaitUntil=Date.now()+900;if(part===5)doorTrunk=doorTrunk===1?2:1;
     doorLast.completedAtMs=Date.now();return send(doorLast);
   };
@@ -988,7 +1012,25 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     window.__t2DemoRequests.push({path:routePath,query:u.search,method:init.method||'GET'});
     if(window.__t2DemoRequests.length>250)window.__t2DemoRequests.shift();
     const path=routePath,params=u.searchParams;
+    if(path==='/api/can331/config'){
+      const error=(error,status)=>new Response(JSON.stringify({ok:false,error}),{status,headers:{'Content-Type':'application/json'}});
+      if(!editionPreview)return error('not-found',404);
+      const method=init.method||'GET';
+      if(!['GET','POST'].includes(method))return error('method-not-allowed',405);
+      if(method==='POST'){
+        const fields=[...params];
+        if(fields.length!==1||!['bootReplay','retryEnhance'].includes(fields[0][0]))return error('bad-args',400);
+        if(!['0','1'].includes(fields[0][1]))return error('bad-value',400);
+        const next={...can331,[fields[0][0]]:fields[0][1]==='1'};
+        try{localStorage.setItem(can331Key,JSON.stringify(next));}
+        catch(_){return error('save-failed',503);}
+        can331=next;
+      }
+      return send(can331);
+    }
+    if(editionPreview&&path==='/api/eap-norestart/update')return new Response(JSON.stringify({error:'not-found'}),{status:404});
     if(path.startsWith('/api/green-start/'))return new Response(JSON.stringify({ok:false,error:'not-found'}),{status:404,headers:{'Content-Type':'application/json'}});
+    if(path.startsWith('/api/road-speed-follow/'))return new Response(JSON.stringify({ok:false,error:'not-found'}),{status:404,headers:{'Content-Type':'application/json'}});
     if(editionPreview&&path.startsWith('/api/blinkA/'))return new Response(JSON.stringify({error:'not-found'}),{status:404,headers:{'Content-Type':'application/json'}});
     const doorReply=window.__p4PreviewDoorApi(path,params);if(doorReply)return doorReply;
     if(path==='/api/body-controls/stats')return send(bodyControls);
@@ -1048,19 +1090,19 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       return send({rows:[{time:'00:00:01.600',timeMs:1600,bus:'CAN 2',source:'TX',txStatus:'blocked',
         txReason:'admission-closed',id:0x331,mux:null,dlc:0,data:''}]});
     if(editionPreview&&path==='/api/eap-norestart/stats'){
-      const hw4=JSON.parse(localStorage.getItem('p4DemoFsdHide')||'{}').hw4===true;
-      const limit=hw4&&query.get('previewBoot331')==='limit',pending=query.get('previewBoot331')==='pending'||(!hw4&&query.get('previewBoot331')==='limit');
-      return send({enabled:false,banned:features.banned,restore:features.tlsscRestore,
-        cacheValid:true,cacheHex:'1B0000000000',stockRx:limit?0:20,
-        bootFirstStockSeen:!limit&&!pending,bootFirstStockMs:!limit&&!pending?1200:0,
-        bootEnded:!pending,bootEndMs:pending?0:limit?30000:1700,
-        bootEndReason:pending?0:limit?2:1,bootEndOk:pending?0:limit?598:32,
-        bootEndFail:pending?0:limit?2:1,bootEndAttempts:pending?0:limit?600:33,
+      const pending=can331.bootReplay&&['pending','limit'].includes(query.get('previewBoot331'));
+      const bootRan=can331.bootReplay,ended=bootRan&&!pending;
+      const bootTailPeriodMs=Number(query.get('previewBootAgeMs')||0)<60000?50:Number(query.get('previewBootAgeMs')||0)<240000?200:500;
+      return send({...can331,prereq:features.banned&&features.tlsscRestore,
+        cacheValid:true,cacheHex:'1B0000000000',stockRx:20,
+        bootFirstStockSeen:ended,bootFirstStockMs:ended?1200:0,
+        bootEnded:ended,bootEndMs:ended?1700:0,
+        bootEndReason:ended?1:0,bootEndOk:ended?32:0,
+        bootEndFail:ended?1:0,bootEndAttempts:ended?33:0,
         blocked331:Array.from({length:13},(_,i)=>query.get('preview331Blocked')==='1'&&[5,6,12].includes(i)?[i+1,1600]:[0,0]),
-        bootOk:limit?598:32,bootFail:limit?2:1,bootAttempts:limit?600:33,
-        bootTailActive:pending,bootAttemptLimit:hw4?600:0,
-        bootTailPeriodMs:hw4?50:Number(query.get('previewBootAgeMs')||0)<60000?50:Number(query.get('previewBootAgeMs')||0)<240000?200:500,
-        bootPrimeDone:true,replayOk:0,replayFail:0,replayBusy:0,burst:0});
+        bootOk:bootRan?32:0,bootFail:bootRan?1:0,bootAttempts:bootRan?33:0,
+        bootTailActive:pending,bootAttemptLimit:0,
+        bootTailPeriodMs,bootTailRateHz:1000/bootTailPeriodMs,bootPrimeDone:bootRan});
     }
     if(path==='/api/service-mode/replay/log'||path==='/api/eap-nr/stats')return send(replayLog());
     if(path==='/api/service-mode/replay'){
@@ -1371,9 +1413,9 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
           remote.lockRequestedMs=Math.max(1,Math.floor(performance.now()));
           remote.lockTxError=0;
           remote.lockResult=window.__t2PreviewState.model===1?'unsupported':previewCanState!==0?'transport':
-            ({blocked:'blocked',queued:'request-queued',sna:'request-queued','stale-speed':'request-queued','unknown-park':'waiting-park',conflict:'template-conflict',
-              timeout:'frame-timeout',moving:'speed','tx-error':'tx-error','remote-cancelled':'remote-cancelled','epoch-changed':'epoch-changed',cooldown:'cooldown'}[mode]||'waiting-frame');
-          remote.lockPending=['waiting-frame','waiting-park','template-conflict'].includes(remote.lockResult);
+            ({blocked:'blocked',queued:'request-queued',sna:'waiting-frame','stale-speed':'waiting-frame','unknown-park':'waiting-frame',conflict:'template-conflict',
+              timeout:'frame-timeout',moving:'waiting-frame','tx-error':'tx-error','remote-cancelled':'remote-cancelled','epoch-changed':'epoch-changed',cooldown:'cooldown'}[mode]||'waiting-frame');
+          remote.lockPending=['waiting-frame','template-conflict'].includes(remote.lockResult);
           remote.lockCompletedMs=remote.lockPending?0:remote.lockRequestedMs;
           if(remote.lockResult==='tx-error'){remote.lockTxFail++;remote.lockTxError=-1;}
           // Request acceptance is not simulated TX or confirmed vehicle actuation.
@@ -1436,28 +1478,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     }
     if (editionPreview && pathname === '/api/system/can-gpio/scan') return json({ok:false,error:'离线预览不支持硬件检测'},409);
     if (editionPreview && ['/api/system/low-power-enable','/api/system/low-power-disable'].includes(pathname)) return json({error:'not-found'},404);
-    if (pathname === '/api/road-speed-follow/config') {
-      if (!editionPreview) return json({ok:false,error:'not-found'},404);
-      const method = init?.method || 'GET';
-      if (!['GET','POST'].includes(method)) return json({error:'method-not-allowed'},405);
-      const supported = [3,5].includes(window.__t2PreviewState.model);
-      let enabled;
-      try { enabled = localStorage.getItem('previewRoadSpeedFollow') === '1'; }
-      catch (_) { return json({error:'read-failed'},503); }
-      if (method === 'POST') {
-        const value = searchParams.get('enabled');
-        if ([...searchParams].length !== 1 || !['0','1'].includes(value)) return json({error:'invalid-enabled'},400);
-        if (value === '1' && !supported) return json({error:'unsupported-profile'},409);
-        if (url.searchParams.get('previewRoadSpeedSave') === 'fail') return json({error:'save-failed'},503);
-        try { localStorage.setItem('previewRoadSpeedFollow',value); }
-        catch (_) { return json({error:'save-failed'},503); }
-        enabled = value === '1';
-      }
-      // Simulated configuration only: no vehicle actuation or speed increase is claimed.
-      const state = !enabled ? 'disabled' : !supported ? 'unsupported' : 'waiting';
-      const reason = !enabled ? 'disabled' : !supported ? 'unsupported-profile' : 'waiting-road-limit';
-      return json({enabled,supported,state,reason,roadLimitKph:null,setSpeedKph:null,targetKph:null});
-    }
+    if (pathname.startsWith('/api/road-speed-follow/')) return json({ok:false,error:'not-found'},404);
     if (pathname === '/api/system/capture' || pathname === '/api/system/capture.csv') {
       if (capture.running) {
         capture.count=Math.min(65536,Math.floor((Date.now()-captureStart)/10));
@@ -1537,17 +1558,15 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       return json({...vision,bus,supported,bodySupported,busSupported:busSupported(bus),state:!supported?'UNSUPPORTED':vision.requestDisabled?'WAIT_STOCK':'OFF'});
     }
     if (editionPreview && (pathname==='/api/fsd-hide/stats'||pathname==='/api/fsd-hide/update')) {
-      let config={rewriteGrade:false,grade:2,hw4:false};
+      let config={rewriteGrade:false,grade:2};
       try { Object.assign(config,JSON.parse(localStorage.getItem('p4DemoFsdHide')||'{}')); } catch (_) {}
       delete config.enabled;
+      delete config.hw4;
       if (pathname.endsWith('/update')) {
         if (init?.method!=='POST')return json({error:'method-not-allowed'},405);
         if(searchParams.has('enabled'))return json({ok:false,error:'unsupported-enabled'},400);
-        if(searchParams.has('hw4')) {
-          const value=searchParams.get('hw4');
-          if([...searchParams].length!==1 || !['0','1','false','true'].includes(value))return json({ok:false,error:'bad-hw4'},400);
-          config.hw4=['1','true'].includes(value);
-        } else {
+        if(searchParams.has('hw4'))return json({ok:false,error:'unsupported-hw4'},400);
+        {
           let touched=false;
           for(const [field,param] of [['rewriteGrade',searchParams.has('rewriteGrade')?'rewriteGrade':'rewrite']]) {
             if(searchParams.has(param)){const v=searchParams.get(param);if(!['0','1','true','false'].includes(v))return json({error:'bad-'+param},400);config[field]=['1','true'].includes(v);touched=true;}
@@ -1759,7 +1778,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
         const part=Number(searchParams.get('part'));
         if(previewCanState!==0){const state=await (await window.__p4PreviewDoorApi("/api/doors/status",searchParams)).json();return json({error:"can-off",diagnostic:{...state.doorActionReasons[part],reason:"can-off"}},409)}
         const response=await window.__p4PreviewDoorApi(pathname,searchParams);if(!response.ok)return response;
-        if(part===5)previewTrunk=previewTrunk===1?2:1;
+        if(!editionPreview&&part===5)previewTrunk=previewTrunk===1?2:1;
         return response;
       }
       case '/api/doors/settings':
@@ -2120,8 +2139,8 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       </div>
       <div class="subpanel" id="eapRestorePanel" hidden>
         <div class="row">
-          <div class="lbl">HW4车机<span class="hint">上电补发策略下次重启生效</span></div>
-          <button class="sw" id="hw4Sw" role="switch" aria-label="HW4车机" aria-checked="false" disabled></button>
+          <div class="lbl">上电补发<span class="hint">上电阶段补发 0x331 · 默认开启</span></div>
+          <button class="sw" id="can331BootSw" role="switch" aria-label="上电补发" aria-checked="false" disabled></button>
         </div>
         <div class="row">
           <div class="lbl">改写权益等级</div>
@@ -2131,8 +2150,8 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
           </select>
         </div>
         <div class="row">
-          <div class="lbl">加强免重启补发<span class="hint">按车况持续补发，减少手动重启需求 · 默认关闭 · 可能造成车辆无法休眠</span></div>
-          <button class="sw" id="eapSw" role="switch" aria-label="加强免重启补发" aria-checked="false"></button>
+          <div class="lbl">免重启增强<span class="hint">增加固定副本与失败重试 · 默认开启；关闭后收到原车 0x331 仍即时改写</span></div>
+          <button class="sw" id="can331RetrySw" role="switch" aria-label="免重启增强" aria-checked="false" disabled></button>
         </div>
         <div class="row" id="sruRow">
           <div class="lbl">召唤解锁<span class="hint" style="color:#d93026;font-weight:600">需先开增强辅助 · 危险！只在空旷场地试</span></div>
@@ -2158,10 +2177,6 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
           <button class="btn" id="dmsDelaySave" type="button" disabled>保存</button>
         </div>
         </div>
-      </div>
-      <div class="row" id="roadSpeedFollowRow">
-        <div class="lbl">道路限速跟随<span class="hint">实验性功能 · 默认关闭 · 暂支持旧款 Model 3/Y、km/h。AP 激活后，道路限速提高且高于巡航设速时，逐步提高到新限速；不自动降低，手动调速立即停止，信号不支持时不动作。</span><span class="hint" id="roadSpeedFollowHint" role="status">等待设备状态</span></div>
-        <button class="sw" id="roadSpeedFollowSw" role="switch" aria-label="道路限速跟随" aria-checked="false" disabled></button>
       </div>
       <div class="row">
         <div class="lbl">解除辅助驾驶限速<span class="hint">NAG提醒抑制推荐使用扭矩/或扭矩+滚轮，然后关闭ISA提醒抑制；目前还是存在突然速度下降的问题，但可以补推上去。</span><span class="hint" id="assistHint" role="status">等待设备状态</span></div>
@@ -3424,7 +3439,8 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     if (s.bootEnded === true && !boot331EndLogged) {
       boot331EndLogged = true;
       logTx('任务结束', '0x331 上电补发', '设备上电后 ' + s.bootEndMs + ' ms · ' +
-        (s.bootEndReason === 1 ? '收到首帧后 500 ms 到期' : '达到发送尝试上限') +
+        (s.bootEndReason === 1 ? '收到首帧后 500 ms 到期' :
+          s.bootEndReason === 3 ? '开关变更，任务已取消' : '上电补发任务已结束') +
         ' · 成功入队 ' + s.bootEndOk + ' 帧 · 失败 ' + s.bootEndFail +
         ' 次 · 总尝试 ' + s.bootEndAttempts + ' 次（入队不代表总线发送完成）');
     }
@@ -3542,10 +3558,6 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     }
 
     a.addEventListener('click', onClick);
-    bindToggle('eapSw', async (on) => {
-      await jpost('/api/eap-norestart/update?enabled=' + Number(on));
-      return { kind: '仅配置', frame: '加强免重启补发' };
-    }, refreshHome);
   }
 
 
@@ -3967,7 +3979,7 @@ function showRemoteNotice(d, pushed = false) {
         } else if (page === 'p-more') {
           S.eap = data.eap;
           S.features = data.features;
-          renderMoreFast();
+          renderEap(S.eap);
           if (data.doors && !doorBusy && $('panelDoorControl').open) { ++doorRevision; renderDoors(data.doors); }
           if (!pwrBusy) applyPowerStats(data.power);
           if (data.seat && !seatSaving && $('panelSeat').open && liveTopic.endsWith(seatSide)) {
@@ -4017,7 +4029,6 @@ function showRemoteNotice(d, pushed = false) {
   function renderEap(s) {
     if (!s) return;
     recordBoot331Events(s);
-    setSw('eapSw', !!s.enabled);
     const periodMs = Math.max(0, Number(s.periodMs) || 0);
     txt('eapPre', (s.banned && s.restore) ? '已开启' : '未开启');
     txt('eapCnt', fmt.int(s.replayOk) + ' / ' + fmt.int(s.replayFail) + ' / ' + fmt.int(s.replayBusy));
@@ -4216,20 +4227,6 @@ function showRemoteNotice(d, pushed = false) {
   }
 
 
-  function renderMoreFast() {
-    renderEap(S.eap);
-  }
-
-  async function refreshMoreFast() {
-    if (S.busy.moreFast) return;
-    S.busy.moreFast = true;
-    try {
-      const eap = await safe('/api/eap-norestart/stats');
-      if (eap) S.eap = eap;
-      renderMoreFast();
-    } finally { S.busy.moreFast = false; }
-  }
-
 let seatSide='R',seatData={},seatRequest=0,seatSaving=false;
 const seatText={"labels":["有人位","无人位"],"live":"位置数据正常","stale":"无位置数据","saving":"正在保存位置…","waiting":"等待座椅状态。","ready":"可以操作","speed-unavailable":"主驾座椅暂不可用：等待有效车速数据。","speed-limit":"车速超过 90 km/h，主驾座椅暂不可用。","template-unavailable":"等待车辆座椅控制报文。","transport-unavailable":"座椅通信不可用，请检查 CAN 连接。","unsupported":"此车型不支持座椅控制。","stopping":"正在停止，等待确认。","busy":"座椅控制忙，请稍后再试。","unknown":"座椅控制不可用，请刷新状态后重试。","idle":"空闲","manual":"手动移动中","occupied":"正在回有人位","empty":"正在回无人位","reached":"已到达目标","already-there":"已在目标位置","yielded":"已让行车辆手动操作","timeout":"移动超时","cancelled":"移动已取消","unavailable":"移动不可用","none":"暂无移动结果","beltOccupied":"有人","beltEmpty":"无人","belted":"已系","unbelted":"未系","current":"当前","unsaved":"未保存","readFailed":"读取失败","connection":"无法读取座椅数据，请检查与设备的连接。","failed":"请求失败：","stopFailed":"停止未确认，请重试停止：","stopSent":"停止请求已接受，正在确认座椅状态。","moveSent":"已请求移动，松开停止。","recallSent":"回位请求已接受，正在确认进度。","savePrefix":"保存位置：","replacePrefix":"覆盖记忆位置：","nameLong":"名称最多 48 字节","saved":"已保存：","configSaved":"自动设置已保存。","passengerOnly":"自动设置仅适用于副驾驶座椅。","configUnknown":"收到状态前无法修改自动设置。","stopUnconfirmed":"停止尚未确认，请先点击停止。"},seatLabels=seatText.labels;
 let seatHold=null,seatMoveFlight=false,seatSession=Date.now()%0x7fffffff,
@@ -4377,7 +4374,7 @@ $('panelSeat').ontoggle = () => {
   syncLive();
 };
 const doorTargets=document.querySelectorAll('#panelDoorControl [data-part]');
-const doorReasons={"gear-stale":"未收到有效挡位，请等待车辆唤醒","usb-held":"USB 暂停发送","speed-stale":"未收到有效车速","not-parked":"请先挂入 P 挡","speed":"车速不为零","summon":"车辆正在召唤","busy":"系统忙，请稍后重试","can":"CAN 暂不可发送","frame":"车身控制帧不可用","door":"车门已开或状态未知","trunk":"后备箱状态变化或操作过快","tx":"CAN 发送失败","invalid-part":"无效的门控目标","invalid-state":"无效的后备箱状态","barrier-unavailable":"CAN 安全屏障不可用","barrier-busy":"CAN 安全屏障正忙","administrative-hold":"CAN 已被管理操作暂停","usb-passive":"USB 被动模式禁止发送","controller-not-ready":"CAN 控制器尚未就绪","admission-closed":"CAN 发送准入已关闭","epoch-unavailable":"CAN 运行代次不可用","maintenance":"CAN 正在维护","can-off":"CAN 总开关已关闭","cooldown":"门控请求仍在冷却","door-unknown":"车门状态未知","door-open":"车门已经打开","template-missing":"尚未收到车身控制模板","template-stale":"车身控制模板已过期","template-epoch":"车身控制模板来自旧 CAN 运行代次","template-conflict":"车身控制模板已有活动命令","trunk-unknown":"后备箱状态未知","trunk-changed":"后备箱状态已变化","trunk-cooldown":"后备箱仍在冷却","tx-error":"CAN 发送入队失败","queued":"仅已入队，等待车辆响应","waiting-frame":"已接受，等待下一条真实 0x1F9 帧（尚未入队）","pending-busy":"已有请求等待处理","frame-timeout":"等待车身帧超时；未自动重试","epoch-changed":"CAN 运行代次改变，请求已取消；未自动重试","tx-lock-timeout":"发送锁等待超时；未自动重试","expired":"请求已过期；未自动重试","cancelled":"请求已取消；未自动重试","ready":"可请求"};
+const doorReasons={"gear-stale":"未收到有效挡位，请等待车辆唤醒","usb-held":"USB 暂停发送","speed-stale":"未收到有效车速","not-parked":"请先挂入 P 挡","speed":"车速不为零","summon":"车辆正在召唤","busy":"系统忙，请稍后重试","can":"CAN 暂不可发送","frame":"车身控制帧不可用","door":"车门已开或状态未知","trunk":"后备箱状态变化或操作过快","tx":"CAN 发送失败","invalid-part":"无效的门控目标","invalid-state":"无效的后备箱状态","barrier-unavailable":"CAN 安全屏障不可用","barrier-busy":"CAN 安全屏障正忙","administrative-hold":"CAN 已被管理操作暂停","usb-passive":"USB 被动模式禁止发送","controller-not-ready":"CAN 控制器尚未就绪","admission-closed":"CAN 发送准入已关闭","epoch-unavailable":"CAN 运行代次不可用","maintenance":"CAN 正在维护","can-off":"CAN 总开关已关闭","cooldown":"门控请求仍在冷却","door-unknown":"车门状态未知","door-open":"车门已经打开","template-missing":"尚未收到车身控制模板","template-stale":"车身控制模板已过期","template-epoch":"车身控制模板来自旧 CAN 运行代次","template-conflict":"车身控制模板已有活动命令","trunk-unknown":"后备箱状态未知","trunk-changed":"后备箱状态已变化","trunk-cooldown":"后备箱仍在冷却","tx-error":"CAN 发送入队失败","queued":"仅已入队，等待车辆响应","waiting-frame":"已接受，等待下一条真实 0x1F9 帧（尚未入队）","waiting-frunk-frame":"已接受，等待下一条真实 0x273 前备箱帧（尚未入队）","waiting-trunk-frame":"已接受，等待下一条真实 0x3B3 后备箱帧（尚未入队）","waiting-glovebox-frame":"已接受，等待下一条真实 0x3B3 手套箱帧（尚未入队）","pending-busy":"已有请求等待处理","frame-timeout":"等待车身帧超时；未自动重试","epoch-changed":"CAN 运行代次改变，请求已取消；未自动重试","tx-lock-timeout":"发送锁等待超时；未自动重试","expired":"请求已过期；未自动重试","cancelled":"请求已取消；未自动重试","ready":"可请求"};
 function doorReason(code){return doorReasons[code]||"后端拒绝请求"}
 function doorDiagnosticText(d={},frames=false){
   const rows=[];
@@ -4413,7 +4410,7 @@ function renderDoorControl(s) {
     const n=Number(b.dataset.part),bit=1<<n,open=n===5?doorTrunk===1:n<4&&!!(s.open&bit);
     b.classList.toggle('on',open);
     if(n===5)b.textContent=open?'关闭后备箱':'后备箱';
-    b.disabled = doorBusy || (n !== 6 && !s.parked) || !(s.available & bit) || last?.pending ||
+    b.disabled = doorBusy || (n !== 6 && !s.parked) || !(s.available & bit) ||
       availability[n]?.reason !== 'ready' || (n === 5 && ![1,2].includes(doorTrunk));
   }
 }
@@ -4569,58 +4566,6 @@ for (const b of doorTargets) b.onclick = async () => {
     }
   }
 
-  const roadSpeedFollowUrl = '/api/road-speed-follow/config';
-  let roadSpeedFollowState = null, roadSpeedFollowSaving = false, roadSpeedFollowReading = false, roadSpeedFollowRevision = 0;
-  function validRoadSpeedFollow(d) {
-    return typeof d?.enabled === 'boolean' && typeof d.supported === 'boolean' && typeof d.state === 'string' && typeof d.reason === 'string';
-  }
-  function renderRoadSpeedFollow(d, failed = false) {
-    if (validRoadSpeedFollow(d)) roadSpeedFollowState = d;
-    const state = roadSpeedFollowState;
-    setSw('roadSpeedFollowSw', state?.enabled === true);
-    setDisabled('roadSpeedFollowSw', roadSpeedFollowSaving || failed || !state || (!state.supported && !state.enabled));
-    const labels = {
-      disabled:'已关闭',unsupported:'当前车型或接线暂不支持','unsupported-profile':'当前车型或接线暂不支持',
-      'waiting-road-limit':'等待有效道路限速','unsupported-units':'当前车速单位暂不支持，仅支持 km/h',
-      'settings-changed':'设置已更新，等待有效车辆状态','connection-changed':'车辆连接已变化，等待状态重新确认',
-      'vehicle-state-unavailable':'等待 AP 激活及有效车辆状态','input-conflict':'车辆信号不一致，已暂停跟随',
-      'baseline-ready':'已记录当前限速，等待道路限速提高','road-limit-increased':'正在逐步提高巡航设速',
-      'episode-cancelled':'本次跟随已停止，等待新的限速提高','set-speed-changed':'巡航设速已变化，已停止本次跟随',
-      'feedback-timeout':'未确认巡航设速变化，已停止本次跟随','target-reached':'已达到本次目标',
-      'send-rejected':'暂无法调整巡航设速，已停止本次跟随',following:'正在逐步提高巡航设速',
-      complete:'已完成本次跟随',cancelled:'本次跟随已停止'
-    };
-    let hint = failed ? '状态读取失败，请稍后重试' : !state ? '等待设备状态' : !state.supported ? labels.unsupported : !state.enabled ? labels.disabled : labels[state.reason] || labels[state.state] || '等待车辆满足跟随条件';
-    if (!failed && state?.enabled && state.supported) {
-      const speeds = [['道路限速',state.roadLimitKph],['巡航设速',state.setSpeedKph],['本次目标',state.targetKph]].filter(([,v]) => typeof v === 'number' && Number.isFinite(v));
-      if (speeds.length) hint += ' · ' + speeds.map(([name,v]) => name + ' ' + v + ' km/h').join(' · ');
-    }
-    txt('roadSpeedFollowHint', roadSpeedFollowSaving ? '正在保存…' : hint);
-  }
-  async function refreshRoadSpeedFollow() {
-    if (roadSpeedFollowSaving || roadSpeedFollowReading) return;
-    roadSpeedFollowReading = true;
-    const revision = roadSpeedFollowRevision;
-    try {
-      const d = await jget(roadSpeedFollowUrl);
-      if (revision === roadSpeedFollowRevision) renderRoadSpeedFollow(d, !validRoadSpeedFollow(d));
-    } catch (_) { if (revision === roadSpeedFollowRevision) renderRoadSpeedFollow(null, true); }
-    finally { roadSpeedFollowReading = false; }
-  }
-  async function saveRoadSpeedFollow() {
-    if (roadSpeedFollowSaving || !roadSpeedFollowState) return;
-    const enabled = !roadSpeedFollowState.enabled;
-    roadSpeedFollowSaving = true; ++roadSpeedFollowRevision;
-    renderRoadSpeedFollow(roadSpeedFollowState);
-    try {
-      const d = await jpost(roadSpeedFollowUrl + '?enabled=' + Number(enabled));
-      if (!validRoadSpeedFollow(d) || d.enabled !== enabled) throw new Error('保存未确认');
-      renderRoadSpeedFollow(d);
-      toast('道路限速跟随设置已保存');
-    } catch (e) { toast(e.status === 409 ? '当前车型或接线暂不支持道路限速跟随' : '道路限速跟随保存失败，请稍后重试', true); }
-    finally { roadSpeedFollowSaving = false; ++roadSpeedFollowRevision; renderRoadSpeedFollow(roadSpeedFollowState); await refreshRoadSpeedFollow(); }
-  }
-
   const autoParkUrl = '/api/auto-park/config';
   let parkSaving = false, parkRevision = 0;
   async function refreshAutoPark() {
@@ -4639,7 +4584,6 @@ for (const b of doorTargets) b.onclick = async () => {
     if (S.busy.moreStatic) { S.moreAgain = true; return; }
     refreshDriveControls();
     refreshAutoPark();
-    refreshRoadSpeedFollow();
     S.busy.moreStatic = true;
     try {
       const revision = doorRevision;
@@ -4677,7 +4621,38 @@ for (const b of doorTargets) b.onclick = async () => {
     }
   }
 
-  // ── HW4 与权益等级配置 ──
+  // ── 0x331 与权益等级配置 ──
+let can331Revision = 0, can331Saving = false;
+function renderCan331Config(d) {
+  for (const [id, field] of [['can331BootSw', 'bootReplay'], ['can331RetrySw', 'retryEnhance']]) {
+    const valid = typeof d?.[field] === 'boolean';
+    if (valid) setSw(id, d[field]);
+    setDisabled(id, can331Saving || !valid);
+  }
+}
+async function refreshCan331Config() {
+  const revision = can331Revision;
+  const d = await safe('/api/can331/config');
+  if (revision !== can331Revision || can331Saving) return;
+  renderCan331Config(d);
+}
+function bindCan331Controls() {
+  for (const [id, field, label] of [['can331BootSw', 'bootReplay', '上电补发'], ['can331RetrySw', 'retryEnhance', '免重启增强']]) {
+    $(id).onclick = async () => {
+      if ($(id).disabled || can331Saving) return;
+      const want = !$(id).classList.contains('on');
+      can331Saving = true; ++can331Revision;
+      setDisabled('can331BootSw', true); setDisabled('can331RetrySw', true);
+      try {
+        const d = await jpost('/api/can331/config?' + field + '=' + Number(want));
+        if (typeof d?.bootReplay !== 'boolean' || typeof d?.retryEnhance !== 'boolean' || d[field] !== want) throw new Error('配置未确认');
+        can331Saving = false; renderCan331Config(d);
+        logTx('仅配置', label, want ? '开启' : '关闭'); toast(label + '已保存');
+      } catch (e) { toast(label + '保存失败：' + errText(e), true); }
+      finally { can331Saving = false; ++can331Revision; await refreshCan331Config(); }
+    };
+  }
+}
 let fsdRevision = 0;
 async function refreshFsdHide() {
   const revision = fsdRevision;
@@ -4692,18 +4667,17 @@ async function refreshFsdHide() {
 }
 function renderFsdHide(d) {
   S.fsdHide = d;
-  setSw('hw4Sw', d.hw4 === true);
-  setDisabled('hw4Sw', typeof d.hw4 !== 'boolean');
   $('fsdHideGradeSel').value = d.rewriteGrade && Number(d.grade) === 3 ? '3' : '2';
 
 }
 async function refreshMoreAll() {
     moreConfigAt = 0;
     if ($('panelDoorControl').open && !liveFresh('p-more')) { renderDoorControl({}); refreshDoors(); }
-    await Promise.all([refreshMoreStatic(), refreshMoreFast(), refreshPowerStats(), refreshFsdHide()]);
+    await Promise.all([refreshMoreStatic(), refreshCan331Config(), refreshPowerStats(), refreshFsdHide()]);
   }
 
   function bindMoreControls() {
+    bindCan331Controls();
     $('doorHazardEnabled').onclick = () => {
       if (S.doors) saveDoors(!S.doors.enabled, S.doors.mask);
     };
@@ -4746,14 +4720,6 @@ async function refreshMoreAll() {
     };
     $('motorMode').onchange = () => saveDriveControl('/api/ultra/drive/update?motorMode=' + $('motorMode').value);
     bindToggle('assistSw', saveAssist, refreshDriveControls);
-    $('roadSpeedFollowSw').onclick = saveRoadSpeedFollow;
-
-    bindToggle('hw4Sw', async (on) => {
-      ++fsdRevision;
-      try { renderFsdHide(await jpost('/api/fsd-hide/update?hw4=' + Number(on))); }
-      finally { ++fsdRevision; }
-      return {kind:'仅配置',frame:'HW4车机',note:on?'已启用旧版 331 策略':'已恢复当前 331 策略'};
-    }, refreshFsdHide);
 
     const grade = $('fsdHideGradeSel');
     grade.addEventListener('change', async () => {
@@ -6317,7 +6283,7 @@ function pwrConfigComplete(s){
       };
       remoteNode(controls, 'button', 'btn danger', '删除').onclick = () => deleteRemote(d);
       if (d.actions.some(pair => pair.some(code => code.startsWith('door_'))))
-        remoteNode(card, 'p', 'note', '门控按键直接执行，仅限 P 挡、零车速且未召唤。蓝牙广播不验证身份，请勿用作车钥匙。');
+        remoteNode(card, 'p', 'note', '门控按键直接执行。蓝牙广播不验证身份，请勿用作车钥匙。');
       remoteNode(card, 'p', 'note', d.address + ' · ' + (d.battery >= 0 ? d.battery + '%' : '电量未知'));
       for (let key=1; key<=9; ++key) {
         if (!(d.keys & (1 << (key-1)))) continue;
@@ -7030,7 +6996,6 @@ function pwrConfigComplete(s){
       if (document.hidden) return;
       if (S.page === 'p-more') {
         if (!liveFresh(S.page)) {
-          refreshMoreFast();
           if ($('panelDoorControl').open) refreshDoors();
         }
         if ($('panelSeat').open && (seatMoving() || !liveFresh(S.page))) fetchSeat();

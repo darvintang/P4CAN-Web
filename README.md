@@ -11,8 +11,8 @@
 电池详情使用 `view=battery`，电芯数组首次非空后每 5 秒更新，App 热管理回路使用 `view=thermal`。抓包最近 100 帧使用 `cursor=first` 初始化，之后回传响应中的 `cursor`，遇 `reset` 替换窗口。WebSocket 和蓝牙共用紧凑行 `[time,bus,txStatus,id,mux,dlc,data,txReason]`，`txStatus=null` 表示 RX。CSV 导出不受影响。
 
 
-Web 1.0.0 起，纯页面更新只需递增 `build/app_dashboard.py` 中的 `web-version` 并重新生成、测试和签名 `App.html`；涉及原生桥或固件接口变更时仍需配套升级。
+`web-version` 自动跟随 iOS `MARKETING_VERSION`，纯页面更新通过 `web-build` 和 `ui-version` 区分；涉及原生桥或固件接口变更时仍需配套升级。
 
 `web-build` 为页面生成时的 Unix 秒数，签名头沿用此值。重复生成相同内容不改变构建时间或已有签名。
 
-发布前在 P43CAN 根目录执行 `swift build/sign_dashboard.swift`，将签名后的 `App.html` 发布到 `main`。不要编辑签名后的文件。发布私钥仅留在发布机，不上传。
+在 P43CAN 根目录执行 `./bin/publish_app_html.sh` 本地生成、测试、签名和验签。追加 `--publish` 才会提交并推送 `App.html` 到 `main`。不要编辑签名后的文件。发布私钥仅留在发布机，不上传。
