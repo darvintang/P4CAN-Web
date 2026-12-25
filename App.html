@@ -2,10 +2,10 @@
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="web-build" content="1798170119">
+<meta name="web-build" content="1798178727">
 <meta name="web-version" content="1.1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-fkh0uk1K8E/N5728UB9tRBOhjtzEQbjkxIhnZxIWz8E='; base-uri 'none'; form-action 'none'">
-<meta id="uiVersion" name="ui-version" content="169eea67ad7ba6c0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-lDD4CK7sx65dQh08JEOFwY/Z4CqGRC5mAlWczNjLHIE='; base-uri 'none'; form-action 'none'">
+<meta id="uiVersion" name="ui-version" content="f10bb6f82c0ea060">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1298,7 +1298,7 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
         <button class="sw" id="hsStrobeSw" data-frame="远光爆闪" aria-label="远光爆闪"></button>
       </div>
       <div class="row">
-        <div class="lbl">鸣笛爆闪<span class="hint" id="hsHornHint">点一下闪两下 · 按住一直闪</span></div>
+        <div class="lbl">鸣笛爆闪<span class="hint" id="hsHornHint">按住闪烁，每轮灭后至少等 50 ms，松手停止</span></div>
         <button class="sw" id="hsHornSw" data-frame="鸣笛爆闪" aria-label="鸣笛爆闪"></button>
       </div>
       <div class="row">
@@ -3120,16 +3120,15 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
     setSw('hsStrobeSw', !!light.highBeamStrobe);
     // 脉冲远光只有 0x249 一路，焕新款也能用，开关不再置灰。
     setDisabled('hsStrobeSw', light.apActive === true);
-    // 爆闪只有 0x249 一路：有杆车拉左拨杆，无杆车按方向盘远光键，落到的都是同一条
-    // 报文，所以页面不再提供触发方式选项。
+    // 拨杆与方向盘按键的报文路径共用爆闪相位，无需手选来源。
     txt('apHbHint', beamMode === 1 ? '仅 AP · 有杆推一次开关；无杆长按 1.5 秒，再长按一次关'
       : !stalkLightSupported ? '无杆车型仅支持强制或关闭'
-      : beamMode === 2 ? (light.freeHighBeamReady ? '随心已就绪 · 拉动远光拨杆' : '随心 · 等待车辆灯光信号')
+      : beamMode === 2 ? (light.freeHighBeamReady ? '随心已就绪 · 拉动远光拨杆；爆闪结束后自动恢复' : '随心 · 等待车辆灯光信号；爆闪结束后自动恢复')
       : '强制仅限 AP · 随心仅限有杆车型');
     txt('hsPulseHint', '有杆连拉两次；无杆短按两次 · 再一次关闭；自动节拍随原车报文');
     setSw('hsHornSw', !!(S.lighting && S.lighting.hornFlash));
     setDisabled('hsHornSw', light.apActive === true);
-    txt('hsHornHint', '点一下闪两下 · 按住一直闪；AP/NOA 或未取得 250 ms 内手动状态确认时禁止联动远光；其他按键输入优先，等待新鲜中性输入与完整模板');
+    txt('hsHornHint', '按住随原车报文闪烁；每轮灭后至少等 50 ms，松手停止；AP/NOA 状态下受限，其他按键输入优先');
     setSw('hsLowSw', !!(S.lighting && S.lighting.lowBeamFollow));
     setSw('hsFogSw', !!(S.lighting && S.lighting.rearFogStrobe));
     // 动态刹车灯：右边开关管开/关，左边下拉选轻踩还是深踩。
