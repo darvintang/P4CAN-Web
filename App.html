@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- P4CAN-v1:1798182493:bWtWq4UNigBbPoPKmmoYc652FLdcUiLZfHfzRiGQegX6uS1yD7LXANJcjLqfzpwS6mS8Cwho34HdGylHFiuGDQ== -->
+<!-- P4CAN-v1:1798210605:KN32oTHSX64Hic+yV3BG3eCJENZekcT2bGuoD3yT1jPzhnv1du42eSOzfVMaggnczsd1IYlG4p+JN7DQ+XbNAA== -->
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="web-build" content="1798182493">
+<meta name="web-build" content="1798210605">
 <meta name="web-version" content="1.1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-92zUIu6QTkG4z/OALHRYGXw3tTAAcIGzICQGMZaBRUU='; base-uri 'none'; form-action 'none'">
-<meta id="uiVersion" name="ui-version" content="743ee21db777e448">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-XASh84upBrsQPR7HJJ+J7+lt+M15e04284d/5BDcBMI='; base-uri 'none'; form-action 'none'">
+<meta id="uiVersion" name="ui-version" content="53aa566e3bd25da6">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1119,7 +1119,7 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
           </select>
         </div>
         <div class="row">
-          <div class="lbl">免重启增强<span class="hint">默认开启：收到原车 0x331 后于 200 / 450 / 720 / 980 / 990 ms 发送，不即时发送；关闭后即时发送一次</span></div>
+          <div class="lbl">免重启增强<span class="hint">默认开启：收到原车 0x331 后于 200 / 450 / 720 / 980 / 990 ms 发送，不即时发送；关闭后即时发送一次，撞锁时随机延迟 1～5 ms 重试一次</span></div>
           <button class="sw" id="can331RetrySw" role="switch" aria-label="免重启增强" aria-checked="false" disabled></button>
         </div>
         <div class="row" id="sruRow">
@@ -1303,23 +1303,17 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
     <div class="card">
       <div class="cardHead"><div><h2><i class="ci a" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 18h5.2M10.2 21h3.6"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.5.4.9 1 .9 1.7V17h5.6v-1.6c0-.7.4-1.3.9-1.7A6 6 0 0 0 12 3Z"/></svg></i>灯光功能</h2></div></div>
       <div class="row">
-        <div class="lbl">远光模式<span class="hint" id="apHbHint">随心模式仅支持有拨杆车型</span></div>
-        <select id="apHbSw" class="select" aria-label="远光模式" style="max-width:92px" disabled>
-          <option value="0">关闭</option><option value="1">强制</option><option value="2">随心</option>
-        </select>
+        <div class="lbl">随心远光<span class="hint" id="apHbHint">随心远光仅支持有拨杆车型</span></div>
+        <button type="button" class="sw" id="apHbSw" role="switch" aria-label="随心远光" aria-checked="false" disabled></button>
       </div>
 
       <div class="row">
-        <div class="lbl">远光爆闪<span class="hint" id="hsPulseHint">有杆连拉两次；无杆短按两次 · 再一次关闭；自动节拍随原车报文</span></div>
-        <button class="sw" id="hsStrobeSw" data-frame="远光爆闪" aria-label="远光爆闪"></button>
+        <div class="lbl">强制远光<span class="hint">授权后，有杆连拉两次、无杆短按两次使远光常亮；再拉或短按一次关闭。</span></div>
+        <button class="sw" id="hsStrobeSw" data-frame="强制远光" aria-label="强制远光"></button>
       </div>
       <div class="row">
-        <div class="lbl">鸣笛爆闪<span class="hint" id="hsHornHint">按住闪烁，每轮灭后至少等 50 ms，松手停止</span></div>
+        <div class="lbl">鸣笛爆闪<span class="hint" id="hsHornHint">按住喇叭时闪远光，松手停止</span></div>
         <button class="sw" id="hsHornSw" data-frame="鸣笛爆闪" aria-label="鸣笛爆闪"></button>
-      </div>
-      <div class="row">
-        <div class="lbl">近光爆闪<span class="hint" id="hsLowHint">远光爆闪时，近光也跟随爆闪</span></div>
-        <button class="sw" id="hsLowSw" data-frame="近光爆闪" aria-label="近光爆闪"></button>
       </div>
       <div class="row">
 <div class="lbl">后雾灯爆闪<span class="hint" id="hsFogHint">长按右滚轮+左滚轮下滚 20 闪</span></div>
@@ -3142,26 +3136,17 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
     }
     const light = S.lighting || {};
     const stalkLightSupported = light.stalkSupported !== false;
-    const beam = $('apHbSw');
-    const beamMode = Number(light.highBeamMode ?? (light.apForcedHighBeam ? 1 : 0));
-    if (beam.dataset.busy !== '1') {
-      beam.disabled = !S.lighting;
-      beam.options[2].disabled = !stalkLightSupported || light.highBeamMode == null;
-      beam.value = String(beamMode);
-    }
+    const beamMode = Number(light.highBeamMode);
+    setSw('apHbSw', beamMode === 2);
+    setDisabled('apHbSw', !S.lighting || beamMode !== 2 && (!stalkLightSupported || light.highBeamMode == null));
     setSw('hsStrobeSw', !!light.highBeamStrobe);
-    // 脉冲远光只有 0x249 一路，焕新款也能用，开关不再置灰。
-    setDisabled('hsStrobeSw', light.apActive === true);
-    // 拨杆与方向盘按键的报文路径共用爆闪相位，无需手选来源。
-    txt('apHbHint', beamMode === 1 ? '仅 AP · 有杆推一次开关；无杆长按 1.5 秒，再长按一次关'
-      : !stalkLightSupported ? '无杆车型仅支持强制或关闭'
-      : beamMode === 2 ? (light.freeHighBeamReady ? '随心已就绪 · 拉动远光拨杆；爆闪结束后自动恢复' : '随心 · 等待车辆灯光信号；爆闪结束后自动恢复')
-      : '强制仅限 AP · 随心仅限有杆车型');
-    txt('hsPulseHint', '有杆连拉两次；无杆短按两次 · 再一次关闭；自动节拍随原车报文');
+    setDisabled('hsStrobeSw', !S.lighting);
+    txt('apHbHint', !stalkLightSupported ? '随心远光仅支持有拨杆车型'
+      : beamMode === 2 ? (light.freeHighBeamReady ? '随心已就绪 · 拉动远光拨杆' : '随心 · 等待车辆灯光信号')
+      : '随心远光仅支持有拨杆车型');
     setSw('hsHornSw', !!(S.lighting && S.lighting.hornFlash));
-    setDisabled('hsHornSw', light.apActive === true);
-    txt('hsHornHint', '按住随原车报文闪烁；每轮灭后至少等 50 ms，松手停止；AP/NOA 状态下受限，其他按键输入优先');
-    setSw('hsLowSw', !!(S.lighting && S.lighting.lowBeamFollow));
+    setDisabled('hsHornSw', !S.lighting);
+    txt('hsHornHint', '按住喇叭每隔至少 100 ms 闪远光，最多 999 次，松手停止');
     setSw('hsFogSw', !!(S.lighting && S.lighting.rearFogStrobe));
     // 动态刹车灯：右边开关管开/关，左边下拉选轻踩还是深踩。
     const bm = Number(light.dynamicBrakeMode || 0);
@@ -3798,32 +3783,19 @@ async function refreshMoreAll() {
       return { kind: '仅配置', frame: '视觉限速', note: on ? '已请求关闭视觉限速控制' : '已取消关闭视觉限速控制的请求' };
     }, refreshMoreAll);
 
-    $('apHbSw').addEventListener('change', async e => {
-      const beam = e.currentTarget;
-      if (beam.disabled) return;
-      beam.dataset.busy = '1';
-      beam.disabled = true;
-      try {
-        S.lighting = await jpost('/api/lighting/update?highBeamMode=' + beam.value);
-        logTx('仅配置', '远光模式', beam.options[beam.selectedIndex].text);
-        toast('远光模式已保存');
-      } catch (e) { toast('失败：' + errText(e), true); }
-      finally { beam.dataset.busy = '0'; renderMoreStatic(); }
-    });
+    bindToggle('apHbSw', async (on) => {
+      S.lighting = await jpost('/api/lighting/update?highBeamMode=' + (on ? 2 : 0));
+      return { kind: '仅配置', frame: '随心远光' };
+    }, refreshMoreAll);
 
     bindToggle('hsStrobeSw', async (on) => {
       await jpost('/api/lighting/update?highBeamStrobe=' + (on ? 1 : 0));
-      return { kind: '仅配置', frame: '远光爆闪', note: on ? '已授权 · 连续两下（拉杆 / 短按）启动' : '关闭远光爆闪' };
+      return { kind: '仅配置', frame: '强制远光', note: on ? '已授权 · 连拉或短按两次开启，再操作一次关闭' : '关闭强制远光授权' };
     }, refreshMoreAll);
 
     bindToggle('hsHornSw', async (on) => {
       await jpost('/api/lighting/update?hornFlash=' + (on ? 1 : 0));
       return { kind: '仅配置', frame: '鸣笛爆闪', note: on ? '鸣笛时远光同步闪' : '关闭鸣笛爆闪' };
-    }, refreshMoreAll);
-
-    bindToggle('hsLowSw', async (on) => {
-      await jpost('/api/lighting/update?lowBeamFollow=' + (on ? 1 : 0));
-      return { kind: '仅配置', frame: '近光爆闪', note: on ? '远光爆闪时，近光也跟随爆闪' : '关闭近光爆闪' };
     }, refreshMoreAll);
 
     bindToggle('hsFogSw', async (on) => {
@@ -5174,9 +5146,9 @@ function pwrConfigComplete(s){
       return [['horn_gentle'+suffix,`轻鸣 ${n} 次`],['horn_once'+suffix,`鸣笛 ${n} 次`]];
     }),
     ['wifi_on','开启 Wi-Fi'],['wifi_off','关闭 Wi-Fi'],
-    ['high_beam_strobe_toggle','远光爆闪开始/停止'],
+    ['high_beam_strobe_toggle','强制远光开关'],
     ['high_beam_toggle','远光灯开关'],
-    ...[1,2,3,5,10].map(n => [n === 3 ? 'high_beam_triple' : 'high_beam_flash_'+n,`远光灯闪 ${n} 次（按原车报文计数）`]),
+    ...[1,2,3,5,10,999].map(n => [n === 3 ? 'high_beam_triple' : 'high_beam_flash_'+n,`远光灯闪 ${n} 次`]),
     ['front_fog','前雾灯开关'],['front_fog_strobe','前雾灯爆闪'],['front_fog_pilot','前雾灯领航'],
     ['rear_fog','后雾灯开关'],['rear_fog_strobe','后雾灯爆闪'],['rear_fog_pilot','后雾灯领航'],
     ['door_front_left','打开左前门'],['door_front_right','打开右前门'],['door_rear_left','打开左后门'],['door_rear_right','打开右后门'],
@@ -5372,7 +5344,7 @@ function pwrConfigComplete(s){
     const list = $('boardRecords');
     list.replaceChildren();
     if (!d.records.length) list.textContent = '暂无重启记录';
-    for (const r of d.records) {
+    for (const [i, r] of d.records.entries()) {
       const row = document.createElement('div');
       row.className = 'row';
       const label = document.createElement('div');
@@ -5383,13 +5355,6 @@ function pwrConfigComplete(s){
       hint.className = 'hint';
       hint.textContent = (r.canMs == null ? '未启 CAN' : 'CAN ' + fmt.n(r.canMs,1) + ' ms') +
         (r.primeOk ? ' · 0x331 ' + fmt.n(r.primeMs,1) + ' ms' : '') + ' · 启动空闲堆 ' + r.curHeapKb + ' KB';
-      const seconds = r.prevUptimeSec;
-      if (Number.isInteger(seconds) && (seconds > 0 || (seconds === 0 && r.prevValid))) {
-        const prev = document.createElement('span');
-        prev.className = 'hint';
-        prev.textContent = '上次运行：' + (r.prevValid ? '' : '至少 ') + fmt.uptime(seconds);
-        label.append(prev);
-      }
       if (r.reasonCode === 5) {
         const tick = document.createElement('span');
         tick.className = 'hint';
@@ -5400,11 +5365,29 @@ function pwrConfigComplete(s){
           ' · Web 阶段：' + (stage || '未知') + ' · 仅为采样线索' : '无双核 tick 快照';
         label.append(tick);
       }
-      if (Number.isInteger(r.bootUnix) && r.bootUnix > 0) {
+      const time = unix => new Date(unix * 1000).toLocaleString('zh-CN', {hour12:false});
+      const hasStart = Number.isInteger(r.bootUnix) && r.bootUnix > 0;
+      if (hasStart) {
         const started = document.createElement('span');
         started.className = 'hint';
-        started.textContent = '启动时间：' + new Date(r.bootUnix * 1000).toLocaleString('zh-CN', {hour12:false});
+        started.textContent = '启动时间：' + time(r.bootUnix);
         label.append(started);
+      }
+      const next = d.records[i - 1];
+      const seconds = next?.prevUptimeSec;
+      if (next?.seq === r.seq + 1 && Number.isInteger(seconds) &&
+          (seconds > 0 || (seconds === 0 && next.prevValid))) {
+        const run = document.createElement('span');
+        run.className = 'hint';
+        run.textContent = '运行时长：' + (next.prevValid ? '' : '至少 ') + fmt.uptime(seconds);
+        label.append(run);
+        const end = r.bootUnix + seconds;
+        if (hasStart && (!next.bootUnix || end <= next.bootUnix)) {
+          const stopped = document.createElement('span');
+          stopped.className = 'hint';
+          stopped.textContent = (next.prevValid ? '估算关机时间：' : '关机不早于：') + time(end);
+          label.append(stopped);
+        }
       }
       if (r.prevValid) {
         const snapshot = document.createElement('span');
