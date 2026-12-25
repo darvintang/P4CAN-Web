@@ -2,10 +2,10 @@
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="web-build" content="1798178727">
+<meta name="web-build" content="1798179257">
 <meta name="web-version" content="1.1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-lDD4CK7sx65dQh08JEOFwY/Z4CqGRC5mAlWczNjLHIE='; base-uri 'none'; form-action 'none'">
-<meta id="uiVersion" name="ui-version" content="f10bb6f82c0ea060">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-xao6mvgvJb5z7jgqJCucYcyPoZmjhRlNpcZd7LVVrs0='; base-uri 'none'; form-action 'none'">
+<meta id="uiVersion" name="ui-version" content="8b81f36e7a0af8cc">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -91,7 +91,8 @@ button,input,select{font:inherit;color:inherit}
 }
 .navIdentity{display:flex;align-items:center;gap:8px;min-width:0}
 .brand{font-size:13px;font-weight:650;letter-spacing:-.3px;white-space:nowrap}
-#tempUpV{background:none;border:0;min-height:44px;padding:0 4px;cursor:pointer;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#tempUpV{display:inline-flex;align-items:center;gap:5px;background:none;border:0;min-height:44px;padding:0 4px;cursor:pointer;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#tempUpV [hidden]{display:none}
 @media(max-width:380px){.topbar{padding:0 10px}.topbar #modeChip{display:none}}
 .chip{
   font-size:10.5px;font-weight:500;color:var(--muted);
@@ -988,7 +989,7 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
   <header class="topbar">
     <div class="navIdentity">
       <button type="button" class="brand" aria-label="蓝牙设备列表"><span>未连接</span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4L6 8L10 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button type="button" id="tempUpV" title="系统健康与重启黑匣子" aria-label="查看系统健康与黑匣子"><span id="navTemp">— ℃</span> · <span id="navUptime">—</span></button>
+      <button type="button" id="tempUpV" title="系统健康与重启黑匣子" aria-label="查看系统健康与黑匣子"><span id="navTemp" hidden></span><span id="navCpu" title="双核平均 CPU 使用率" hidden></span><span id="navUptime">—</span></button>
     </div>
     <span class="chip" id="modeChip">蓝牙</span>
   </header>
@@ -2689,13 +2690,18 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
   }
 
   function renderController(f) {
-    // 温度以百分之一摄氏度输入；无效值保留已有文字并调低颜色，有效值按温区设置强调色。
+    // 温度与双核平均负载各自校验；缺值时隐藏整个指标，不显示占位。
     const temp = f?.tempCenti;
     const valid = Number.isFinite(temp) && temp !== -1;
     const c = valid ? Math.round(temp / 10) / 10 : null;
-    const color = !valid ? 'muted' : c < 35 ? 'blue' : c < 48 ? 'green' : c < 60 ? 'amber' : 'red';
-    $('navTemp').style.color = `var(--${color})`;
-    if (valid) txt('navTemp', c.toFixed(1) + ' ℃');
+    const color = c < 35 ? 'blue' : c < 48 ? 'green' : c < 60 ? 'amber' : 'red';
+    $('navTemp').hidden = !valid;
+    $('navTemp').style.color = valid ? `var(--${color})` : '';
+    txt('navTemp', valid ? c.toFixed(1) + ' ℃' : '');
+    const cpu = f?.cpuUsagePct;
+    const cpuValid = Number.isInteger(cpu) && cpu >= 0 && cpu <= 100;
+    $('navCpu').hidden = !cpuValid;
+    txt('navCpu', cpuValid ? `CPU ${cpu}%` : '');
   }
 
   function renderBatteryFlow(id, valid, value, digits, unit, missing = '—') {
@@ -2824,7 +2830,7 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
       cantraffic[key+'TrafficAgeMs'] = Math.max(0, age);
       if (tx >= 0 && rx >= 0) { cantraffic[key+'TxPin'] = tx; cantraffic[key+'RxPin'] = rx; }
     });
-    S.snap = {fast:{...h,cantraffic,tempCenti:data.tempCenti},vehicle:{...h,
+    S.snap = {fast:{...h,cantraffic,tempCenti:data.tempCenti,cpuUsagePct:data.cpuUsagePct},vehicle:{...h,
       cabinTempOk:Number.isFinite(h.cabinTempC),outsideTempOk:Number.isFinite(h.outsideTempC),rangeKm:h.range}};
     S.bms = {online:h.online, socFresh:Number.isFinite(h.soc),socUI:h.soc,
       fullPackValid:Number.isFinite(h.full),fullPackKwh:h.full,
@@ -5319,7 +5325,7 @@ function pwrConfigComplete(s){
   function renderBoard(d) {
     const ms = us => us > 0 ? fmt.n(us / 1000, 1) + ' ms' : '—';
     const temp = v => Number.isFinite(v) ? v.toFixed(1) + ' ℃' : '—';
-    renderController({tempCenti:d.tempValid ? d.chipTempC * 100 : -1, uptimeSec:d.uptimeSec});
+    renderController({tempCenti:d.tempValid ? d.chipTempC * 100 : -1, cpuUsagePct:d.cpuUsagePct});
     txt('boardThermal', d.tempValid ? ['正常','偏暖','高温'][d.thermalLevel] : '温度不可用');
     $('boardThermal').style.color = d.tempValid ? ['var(--green)','var(--amber)','var(--red)'][d.thermalLevel] : '';
     if (d.tempValid && Number.isFinite(d.chipTempC)) txt('boardTemp', temp(d.chipTempC));
