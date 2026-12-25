@@ -1184,8 +1184,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
         lighting.hsSource=1; // Firmware retains the parameter for compatibility; runtime uses 0x249.
         localStorage.setItem('p4DemoLighting',JSON.stringify(lighting));
       }
-      const allowed=!['AUTOSTEER','NOA'].includes(ap);
-      return send({...lighting,ok:true,freeHighBeam:lighting.highBeamMode===2,apForcedHighBeam:lighting.highBeamMode===1,freeHighBeamReady:false,pilotMode:lighting.rearFogStrobe?1:0,rearFogLampOn:false,running:false,apActive,stalkSupported:turn===1,pulseStalkless:false,strobeRunning:false,strobeAllowed:allowed,strobeBlocked:!allowed,strobeReleasePending:false,hornRunning:false,apRunning:false,fogRunning:false,fogEdge:0,rearFogLampStatus:0,rearFogLampFresh:false,owner:0,ownerName:'NONE',txOk:0,txFail:0});
+      return send({...lighting,ok:true,freeHighBeam:lighting.highBeamMode===2,apForcedHighBeam:lighting.highBeamMode===1,freeHighBeamReady:false,pilotMode:lighting.rearFogStrobe?1:0,rearFogLampOn:false,running:false,apActive,stalkSupported:turn===1,pulseStalkless:false,strobeRunning:false,strobeAllowed:true,strobeBlocked:false,strobeReleasePending:false,hornRunning:false,apRunning:false,fogRunning:false,fogEdge:0,rearFogLampStatus:0,rearFogLampFresh:false,owner:0,ownerName:'NONE',txOk:0,txFail:0});
     }
     if(path.startsWith('/api/lighting/')){
       const key='p4DemoLighting';let saved={freeHighBeam:false,longHoldHighBeam:false,dynamicBrakeMode:0};
@@ -1388,13 +1387,14 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   const savePreviewRemotes=()=>{if(editionPreview){try{localStorage.setItem(remoteStorageKey,JSON.stringify({enabled:remote.enabled,devices:remote.devices}));}catch(e){}}};
   const url = new URL(location.href);
   if (editionPreview) Object.assign(remote, {lockResult:'none',lockPending:false,lockRequests:0,lockTxOk:0,lockTxFail:0,lockTxError:0,lockRequestedMs:0,lockLastSentMs:0,lockCompletedMs:0});
-  const temperature = Number(url.searchParams.get('temp') ?? 42);
-  const previewStrobeBlocked = () => editionPreview && ['AUTOSTEER','NOA'].includes(window.__t2PreviewState.ap);
-  const setPreviewAp = window.__t2PreviewSetAp;
-  if (setPreviewAp) window.__t2PreviewSetAp = next => {
-    setPreviewAp(next);
-    if (previewStrobeBlocked()) { previewStrobe = false; previewTriple = false; }
+  const previewLockNow = () => Math.max(1, Math.floor(performance.now()));
+  const cancelPreviewLock = reason => {
+    if (!editionPreview || !remote.lockPending) return;
+    remote.lockPending = false;
+    remote.lockResult = reason;
+    remote.lockCompletedMs = previewLockNow();
   };
+  const temperature = Number(url.searchParams.get('temp') ?? 42);
   const json = (data, status = 200) => new Response(JSON.stringify(data), {
     status, headers: {'Content-Type': 'application/json'}
   });
@@ -1415,27 +1415,20 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       window.previewRemoteNotice(remote, true);
       const action=device.actions?.[key-1]?.[double?1:0];
       if(editionPreview && ['wifi_on','wifi_off'].includes(action))window.__t2PreviewState.setWifiMode(action==='wifi_off');
-      if(editionPreview&&device.actions?.[key-1]?.[double?1:0]==='vehicle_lock'){
+      if(editionPreview&&action==='vehicle_lock'){
         remote.lockRequests++;
-        if (!remote.lockPending) {
-          const mode=url.searchParams.get('previewLock')||'waiting-frame';
-          remote.lockRequestedMs=Math.max(1,Math.floor(performance.now()));
-          remote.lockTxError=0;
-          remote.lockResult=window.__t2PreviewState.model===1?'unsupported':previewCanState!==0?'transport':
-            ({blocked:'blocked',queued:'request-queued',sna:'waiting-frame','stale-speed':'waiting-frame','unknown-park':'waiting-frame',conflict:'template-conflict',
-              timeout:'frame-timeout',moving:'waiting-frame','tx-error':'tx-error','remote-cancelled':'remote-cancelled','epoch-changed':'epoch-changed',cooldown:'cooldown'}[mode]||'waiting-frame');
-          remote.lockPending=['waiting-frame','template-conflict'].includes(remote.lockResult);
-          remote.lockCompletedMs=remote.lockPending?0:remote.lockRequestedMs;
-          if(remote.lockResult==='tx-error'){remote.lockTxFail++;remote.lockTxError=-1;}
-          // Request acceptance is not simulated TX or confirmed vehicle actuation.
-        } else remote.lockResult='busy';
+        const mode=url.searchParams.get('previewLock');
+        remote.lockRequestedMs=previewLockNow();
+        remote.lockTxError=0;
+        remote.lockResult=window.__t2PreviewState.model===1?'unsupported':previewCanState!==0?'transport':
+          mode==='queued'?'request-queued':['blocked','transport','tx-error','remote-cancelled','epoch-changed'].includes(mode)?mode:'waiting-frame';
+        // Keep one pending intent and refresh its timestamp on each press. The
+        // offline preview has no real frames and never simulates successful TX.
+        remote.lockPending=remote.lockResult==='waiting-frame';
+        remote.lockCompletedMs=remote.lockPending?0:remote.lockRequestedMs;
+        if(remote.lockResult==='tx-error'){remote.lockTxFail++;remote.lockTxError=-1;}
       }
-      if (location.pathname.endsWith('/Edition.html') &&
-          device.actions?.[key - 1]?.[double ? 1 : 0] === 'high_beam_strobe_toggle') {
-        if (previewStrobe || (!previewStrobeBlocked() && window.__t2PreviewState.turn)) {
-          previewStrobe = !previewStrobe;
-        }
-      }
+      if (editionPreview) runPreviewStrobeAction(action);
     }
   };
   document.addEventListener('click', event => {
@@ -1446,6 +1439,27 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   });
   const fog={frontFog:0,rearFog:0};
   let previewBeam=0,previewStrobe=false,previewTriple=false,previewHorn=0,hornTimer;
+  let previewStrobePhase=0,previewStrobeRemaining=0;
+  function stopPreviewStrobe() {
+    previewStrobe=false;previewStrobeRemaining=0;
+  }
+  function runPreviewStrobeAction(action) {
+    const continuous=['high_beam_strobe_toggle','high_beam_strobe'].includes(action);
+    const count=action==='high_beam_triple'?3:Number(/^high_beam_flash_(1|2|5|10)$/.exec(action)?.[1]||0);
+    if (!continuous && !count) return;
+    if (continuous && previewStrobe) { stopPreviewStrobe();return; }
+    if (!window.__t2PreviewState.turn) return;
+    // Continuous stop/start preserves phase; each finite request starts at phase0.
+    if (count) previewStrobePhase=0;
+    previewStrobe=true;previewStrobeRemaining=count;
+  }
+  // Explicit simulated stock-frame input: no timer, CAN transmission or TX acknowledgement.
+  window.previewStrobeFrame = () => {
+    if (!editionPreview) return;
+    if (!previewStrobe) return;
+    previewStrobePhase=(previewStrobePhase+1)%2;
+    if (previewStrobePhase===0 && previewStrobeRemaining && --previewStrobeRemaining===0) stopPreviewStrobe();
+  };
   const previewSeats={R:{pos:{track:128,back:92,lift:54,tilt:18},occ:{name:"01",track:120,back:93,lift:54,tilt:16}},L:{pos:{track:86,back:107,lift:65,tilt:21}}};
   let previewSeatAuto=false,previewSeatReturn=false,previewSeatActive=null,previewSeatClosed=0;
   const previewSeatSpeed=Number(url.searchParams.get('previewSeatSpeed')??0);
@@ -1657,12 +1671,10 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
         localStorage.setItem('previewSkipInitWait',searchParams.get('enabled'));
         return json({});
       case '/api/lighting/stats': {
-        if (previewStrobeBlocked()) { previewStrobe=false; previewTriple=false; }
         const response=await demoFetch(input,init);
         const data=await response.json();
-        // Edition models remote start/stop and the AP gate; the automatic cadence follows vehicle frames and is not simulated.
-        // No CAN release acknowledgement is simulated.
-        if(editionPreview)return json({...data,strobeRunning:previewStrobe,running:previewStrobe,strobeAllowed:!previewStrobeBlocked(),strobeBlocked:previewStrobeBlocked()});
+        // Edition shares one frame-driven run for remote continuous and finite requests.
+        if(editionPreview)return json({...data,strobeRunning:previewStrobe,running:previewStrobe});
         return json({...data,...fog,strobeRunning:previewStrobe,fogReady:true,hornReady:true,horn:previewHorn,stalkSupported:true,beamState:previewBeam,beamCommandActive:previewBeam===1,beamStrobe:previewStrobe,beamTriple:previewTriple,beamPending:false,beamToggleReady:true,beamStrobeReady:!previewTriple,beamTripleReady:!previewTriple,apActive:false});
       }
       case '/api/horn': {
@@ -1749,6 +1761,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       case '/api/can/master':
         if (searchParams.has('enabled')) {
           previewCanState = searchParams.get('enabled') === '1' ? 0 : 2;
+          if (previewCanState !== 0) cancelPreviewLock('transport');
         }
         return json({state: previewCanState});
       case '/api/bms/status':
@@ -1810,7 +1823,9 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
             canMs:7.8,primeMs:9.3,prevValid:true,prevUptimeSec:825,prevTempC:45,prevHeapKb:190,curHeapKb:241,
             tickSkewMs:-296,webStage:5},{bootUnix:0,seq:11,reasonCode:3,reason:'Hosted 启动超时（守护重启）',
             severity:1,fastBoot:false,primeOk:false,canMs:7.8,primeMs:null,prevValid:true,prevUptimeSec:36,
-            prevTempC:42,prevHeapKb:200,curHeapKb:241}]});
+            prevTempC:42,prevHeapKb:200,curHeapKb:241},{
+            bootUnix:0,seq:10,reasonCode:1,reason:'正常上电 (冷启动)',severity:0,fastBoot:false,primeOk:true,
+            canMs:7.8,primeMs:9.3,prevValid:false,prevUptimeSec:3960,prevTempC:null,prevHeapKb:0,curHeapKb:241}]});
       case '/api/system/chip-temp':
         return json({celsius: temperature});
       case '/api/management/password': {
@@ -1849,9 +1864,6 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
         }
         return json({...wifi, reconnecting: false});
       case '/api/remote/status': {
-        if (editionPreview && remote.lockPending && performance.now()-remote.lockRequestedMs>=1000) {
-          remote.lockPending=false;remote.lockResult='frame-timeout';remote.lockCompletedMs=Math.floor(performance.now());
-        }
         const response=await demoFetch('/api/bluetooth/config');
         const bluetooth=await response.json();
         remote.bluetooth=bluetooth.active===true;
@@ -1866,7 +1878,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       case '/api/remote/listen':
         remote.enabled = searchParams.get('enabled') === '1';
         savePreviewRemotes();
-        if (editionPreview && !remote.enabled && remote.lockPending) {remote.lockPending=false;remote.lockResult='remote-cancelled';remote.lockCompletedMs=Math.floor(performance.now());}
+        if (!remote.enabled) cancelPreviewLock('remote-cancelled');
         return json({ok: true});
       case '/api/remote/save': {
         const address = searchParams.get('address');
@@ -1922,6 +1934,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
         device.actions ??= Array.from({length: 9}, () => ['none', 'none']);
         device.actions[key - 1][gesture === 'double' ? 1 : 0] = searchParams.get('action');
         savePreviewRemotes();
+        cancelPreviewLock('remote-cancelled');
         return json({ok: true});
       }
       case '/api/remote/delete': {
@@ -1938,6 +1951,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
         device.keys &= ~keys;
         remote.devices = remote.devices.filter(item => item.keys);
         savePreviewRemotes();
+        cancelPreviewLock('remote-cancelled');
         return json({ok: true});
       }
       default:
@@ -6384,8 +6398,8 @@ function pwrConfigComplete(s){
     }),
     ['wifi_on','开启 Wi-Fi'],['wifi_off','关闭 Wi-Fi'],
     ['high_beam_strobe_toggle','远光爆闪开始/停止'],
-    ['high_beam_toggle','远光灯开关'],['high_beam_strobe','远光灯爆闪'],
-    ...[1,2,3,5,10].map(n => [n === 3 ? 'high_beam_triple' : 'high_beam_flash_'+n,`远光灯闪 ${n} 次`]),
+    ['high_beam_toggle','远光灯开关'],
+    ...[1,2,3,5,10].map(n => [n === 3 ? 'high_beam_triple' : 'high_beam_flash_'+n,`远光灯闪 ${n} 次（按原车报文计数）`]),
     ['front_fog','前雾灯开关'],['front_fog_strobe','前雾灯爆闪'],['front_fog_pilot','前雾灯领航'],
     ['rear_fog','后雾灯开关'],['rear_fog_strobe','后雾灯爆闪'],['rear_fog_pilot','后雾灯领航'],
     ['door_front_left','打开左前门'],['door_front_right','打开右前门'],['door_rear_left','打开左后门'],['door_rear_right','打开右后门'],
@@ -6464,10 +6478,11 @@ function pwrConfigComplete(s){
           const pick = remoteNode(field, 'select', 'select', '');
           for (const [code, title] of remoteActions) {
             const option = new Option(title,code);
-            option.disabled = (code === 'vehicle_lock' && lockSupported !== true) || (code === 'mirror_toggle' && !mirrorSupported) || (code.startsWith('high_beam_') && code !== 'high_beam_strobe_toggle' && !beamSupported);
+            option.disabled = (code === 'vehicle_lock' && lockSupported !== true) || (code === 'mirror_toggle' && !mirrorSupported) || (code === 'high_beam_toggle' && !beamSupported);
             pick.add(option);
           }
-          pick.value = d.actions[key-1][i];
+          const savedAction = d.actions[key-1][i];
+          pick.value = savedAction === 'high_beam_strobe' ? 'high_beam_strobe_toggle' : savedAction;
           pick.onchange = () => saveRemote('action', {address:d.address,key,gesture,action:pick.value});
         });
       }
@@ -6476,7 +6491,7 @@ function pwrConfigComplete(s){
   function renderRemoteLock(d) {
     // 锁车以设备请求状态与发送计数解释结果；queued 文案保持等待车辆执行，不当作已锁车。
     const labels = {none:'尚无请求', never:'尚无请求', queued:'已入队，等待车辆执行', 'request-queued':'请求已接收（模拟，未发送）',
-      'waiting-frame':'等待接收车辆报文', 'waiting-park':'等待确认 P 挡', 'template-conflict':'车辆报文冲突，继续等待',
+      'waiting-frame':'等待下一条车身报文', 'waiting-park':'等待确认 P 挡', 'template-conflict':'车辆报文冲突，继续等待',
       timeout:'等待超时，请重新按键', moving:'车辆正在移动，请停车后重试', 'not-parked':'车辆不在 P 挡', summon:'召唤中，无法锁车',
       'remote-cancelled':'遥控请求已取消', 'remote-disabled':'遥控监听已关闭', 'epoch-changed':'CAN 状态已变化，请重新按键',
       'tx-error':'发送失败', cooldown:'操作过于频繁，请稍后重试', busy:'已有锁车请求等待处理', unsupported:'当前车型不支持',
@@ -6593,13 +6608,17 @@ function pwrConfigComplete(s){
       hint.className = 'hint';
       hint.textContent = (r.canMs == null ? '未启 CAN' : 'CAN ' + fmt.n(r.canMs,1) + ' ms') +
         (r.primeOk ? ' · 0x331 ' + fmt.n(r.primeMs,1) + ' ms' : '') + ' · 启动空闲堆 ' + r.curHeapKb + ' KB';
-      const prev = document.createElement('span');
-      prev.className = 'hint';
-      prev.textContent = r.prevValid ? '重启前：' + fmt.uptime(r.prevUptimeSec) + ' · ' + temp(r.prevTempC) + ' · ' + r.prevHeapKb + ' KB' : '无上次运行快照';
+      const seconds = r.prevUptimeSec;
+      if (Number.isInteger(seconds) && (seconds > 0 || (seconds === 0 && r.prevValid))) {
+        const prev = document.createElement('span');
+        prev.className = 'hint';
+        prev.textContent = '上次运行：' + (r.prevValid ? '' : '至少 ') + fmt.uptime(seconds);
+        label.append(prev);
+      }
       if (r.reasonCode === 5) {
         const tick = document.createElement('span');
         tick.className = 'hint';
-        const stage = ['启动','空闲','HTTP','监听 / 持久化 / BLE','Wi-Fi 检查','DHCP / WebSocket'][r.webStage];
+        const stage = ['启动','空闲','HTTP','监听 / 持久化 / BLE','运行时长检查点 / Wi-Fi 检查','DHCP / WebSocket'][r.webStage];
         tick.textContent = Number.isInteger(r.tickSkewMs) ?
           '最后 tick 相差 ' + Math.abs(r.tickSkewMs) + ' ms' +
           (Math.abs(r.tickSkewMs) >= 10 ? '（CPU' + (r.tickSkewMs < 0 ? 0 : 1) + ' 较早）' : '') +
@@ -6612,7 +6631,13 @@ function pwrConfigComplete(s){
         started.textContent = '启动时间：' + new Date(r.bootUnix * 1000).toLocaleString('zh-CN', {hour12:false});
         label.append(started);
       }
-      label.append(hint, prev);
+      if (r.prevValid) {
+        const snapshot = document.createElement('span');
+        snapshot.className = 'hint';
+        snapshot.textContent = '重启前：' + temp(r.prevTempC) + ' · 空闲堆 ' + r.prevHeapKb + ' KB';
+        label.append(snapshot);
+      }
+      label.append(hint);
       row.append(label);
       list.append(row);
     }
@@ -7277,7 +7302,6 @@ function pwrConfigComplete(s){
   async function init() {
     initTheme();
     bindButtonPress();
-    // 远光爆闪不再有子面板：速度改成开关左边下拉，直接和刹车灯同款式。
     initHomeControls();
     bindMoreControls();
     bindCapture();
