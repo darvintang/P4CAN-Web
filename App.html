@@ -1,12 +1,11 @@
 <!DOCTYPE html>
-<!-- P4CAN-v1:1798210605:KN32oTHSX64Hic+yV3BG3eCJENZekcT2bGuoD3yT1jPzhnv1du42eSOzfVMaggnczsd1IYlG4p+JN7DQ+XbNAA== -->
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="web-build" content="1798210605">
+<meta name="web-build" content="1798211778">
 <meta name="web-version" content="1.1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-XASh84upBrsQPR7HJJ+J7+lt+M15e04284d/5BDcBMI='; base-uri 'none'; form-action 'none'">
-<meta id="uiVersion" name="ui-version" content="53aa566e3bd25da6">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-V7HE7TsbEWWM3OgfH8ng7H1Y3ROEJBneM4bQdnmlaSA='; base-uri 'none'; form-action 'none'">
+<meta id="uiVersion" name="ui-version" content="e18ce7bf480e6d59">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -5146,8 +5145,7 @@ function pwrConfigComplete(s){
       return [['horn_gentle'+suffix,`轻鸣 ${n} 次`],['horn_once'+suffix,`鸣笛 ${n} 次`]];
     }),
     ['wifi_on','开启 Wi-Fi'],['wifi_off','关闭 Wi-Fi'],
-    ['high_beam_strobe_toggle','强制远光开关'],
-    ['high_beam_toggle','远光灯开关'],
+    ['high_beam_strobe_toggle','持续远光'],
     ...[1,2,3,5,10,999].map(n => [n === 3 ? 'high_beam_triple' : 'high_beam_flash_'+n,`远光灯闪 ${n} 次`]),
     ['front_fog','前雾灯开关'],['front_fog_strobe','前雾灯爆闪'],['front_fog_pilot','前雾灯领航'],
     ['rear_fog','后雾灯开关'],['rear_fog_strobe','后雾灯爆闪'],['rear_fog_pilot','后雾灯领航'],
@@ -5202,7 +5200,7 @@ function pwrConfigComplete(s){
       choices, danger:true, okText:'删除'});
     if (confirmed && selected) saveRemote('delete', {address:d.address, keys:selected});
   }
-  function renderRemotes({devices, mirrorSupported, beamSupported, lockSupported}) {
+  function renderRemotes({devices, mirrorSupported, lockSupported}) {
     // 使用 DOM textContent 构造设备卡片，按每个已注册键生成单击/双击选择框并即时保存。
     const list = $('remoteDevices');
     list.replaceChildren();
@@ -5227,11 +5225,12 @@ function pwrConfigComplete(s){
           const pick = remoteNode(field, 'select', 'select', '');
           for (const [code, title] of remoteActions) {
             const option = new Option(title,code);
-            option.disabled = (code === 'vehicle_lock' && lockSupported !== true) || (code === 'mirror_toggle' && !mirrorSupported) || (code === 'high_beam_toggle' && !beamSupported);
+            option.disabled = (code === 'vehicle_lock' && lockSupported !== true) || (code === 'mirror_toggle' && !mirrorSupported);
             pick.add(option);
           }
           const savedAction = d.actions[key-1][i];
           pick.value = savedAction === 'high_beam_strobe' ? 'high_beam_strobe_toggle' : savedAction;
+          if (pick.selectedIndex < 0) pick.value = 'none';
           pick.onchange = () => saveRemote('action', {address:d.address,key,gesture,action:pick.value});
         });
       }
@@ -5282,7 +5281,7 @@ function pwrConfigComplete(s){
       $('remoteSave').disabled = !learning?.pending;
       txt('remoteLearn', learning ? '取消添加' : '添加遥控');
       txt('remoteEvent', learning ? learning.text : remoteNoticeText);
-       if (d.lockSupported !== remoteState?.lockSupported || d.mirrorSupported !== remoteState?.mirrorSupported || d.beamSupported !== remoteState?.beamSupported ||
+       if (d.lockSupported !== remoteState?.lockSupported || d.mirrorSupported !== remoteState?.mirrorSupported ||
           JSON.stringify(d.devices) !== JSON.stringify(remoteState?.devices)) renderRemotes(d);
       remoteState = d;
     } catch (_) {

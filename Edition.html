@@ -1398,7 +1398,20 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   const allowedPins = Array.from({length:55},(_,n)=>n).filter(n=>![14,15,16,17,18,19,24,25,54].includes(n) && (n!==6 || wifi.hostedChip==='C5'));
   let previewPins = pinDefaults;
   const remoteStorageKey='p4canEditionDemoRemotes';
-  if(editionPreview){try{const saved=JSON.parse(localStorage.getItem(remoteStorageKey)||'null');if(saved&&Array.isArray(saved.devices)){remote.devices=saved.devices;remote.enabled=saved.enabled!==false;}}catch(e){}}
+  if (editionPreview) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(remoteStorageKey) || 'null');
+      if (Array.isArray(saved?.devices)) {
+        for (const device of saved.devices) {
+          for (const pair of device.actions || []) {
+            for (const i of [0, 1]) if (pair[i] === 'high_beam_toggle') pair[i] = 'none';
+          }
+        }
+        remote.devices = saved.devices;
+        remote.enabled = saved.enabled !== false;
+      }
+    } catch (e) {}
+  }
   const savePreviewRemotes=()=>{if(editionPreview){try{localStorage.setItem(remoteStorageKey,JSON.stringify({enabled:remote.enabled,devices:remote.devices}));}catch(e){}}};
   const url = new URL(location.href);
   if (editionPreview) Object.assign(remote, {lockResult:'none',lockPending:false,lockRequests:0,lockTxOk:0,lockTxFail:0,lockTxError:0,lockRequestedMs:0,lockLastSentMs:0,lockCompletedMs:0});
@@ -1950,6 +1963,8 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       }
       // Keep preview mappings on the mock device, just like the firmware response.
       case '/api/remote/action': {
+        if (editionPreview && searchParams.get('action')==='high_beam_toggle')
+          return json({error:'Invalid or unavailable remote action'},400);
         if (searchParams.get('action')==='high_beam_flash_999' && (!editionPreview || ![1,2].includes(window.__t2PreviewState.turn)))
           return json({error:'Invalid or unavailable remote action'},400);
         if (!editionPreview && ['wifi_on','wifi_off'].includes(searchParams.get('action')))
@@ -6418,8 +6433,7 @@ function pwrConfigComplete(s){
       return [['horn_gentle'+suffix,`轻鸣 ${n} 次`],['horn_once'+suffix,`鸣笛 ${n} 次`]];
     }),
     ['wifi_on','开启 Wi-Fi'],['wifi_off','关闭 Wi-Fi'],
-    ['high_beam_strobe_toggle','强制远光开关'],
-    ['high_beam_toggle','远光灯开关'],
+    ['high_beam_strobe_toggle','持续远光'],
     ...[1,2,3,5,10,999].map(n => [n === 3 ? 'high_beam_triple' : 'high_beam_flash_'+n,`远光灯闪 ${n} 次`]),
     ['front_fog','前雾灯开关'],['front_fog_strobe','前雾灯爆闪'],['front_fog_pilot','前雾灯领航'],
     ['rear_fog','后雾灯开关'],['rear_fog_strobe','后雾灯爆闪'],['rear_fog_pilot','后雾灯领航'],
@@ -6474,7 +6488,7 @@ function pwrConfigComplete(s){
       choices, danger:true, okText:'删除'});
     if (confirmed && selected) saveRemote('delete', {address:d.address, keys:selected});
   }
-  function renderRemotes({devices, mirrorSupported, beamSupported, lockSupported}) {
+  function renderRemotes({devices, mirrorSupported, lockSupported}) {
     // 使用 DOM textContent 构造设备卡片，按每个已注册键生成单击/双击选择框并即时保存。
     const list = $('remoteDevices');
     list.replaceChildren();
@@ -6499,11 +6513,12 @@ function pwrConfigComplete(s){
           const pick = remoteNode(field, 'select', 'select', '');
           for (const [code, title] of remoteActions) {
             const option = new Option(title,code);
-            option.disabled = (code === 'vehicle_lock' && lockSupported !== true) || (code === 'mirror_toggle' && !mirrorSupported) || (code === 'high_beam_toggle' && !beamSupported);
+            option.disabled = (code === 'vehicle_lock' && lockSupported !== true) || (code === 'mirror_toggle' && !mirrorSupported);
             pick.add(option);
           }
           const savedAction = d.actions[key-1][i];
           pick.value = savedAction === 'high_beam_strobe' ? 'high_beam_strobe_toggle' : savedAction;
+          if (pick.selectedIndex < 0) pick.value = 'none';
           pick.onchange = () => saveRemote('action', {address:d.address,key,gesture,action:pick.value});
         });
       }
@@ -6560,7 +6575,7 @@ function pwrConfigComplete(s){
       $('remoteSave').disabled = !learning?.pending;
       txt('remoteLearn', learning ? '取消添加' : '添加遥控');
       txt('remoteEvent', learning ? learning.text : remoteNoticeText);
-       if (d.lockSupported !== remoteState?.lockSupported || d.mirrorSupported !== remoteState?.mirrorSupported || d.beamSupported !== remoteState?.beamSupported ||
+       if (d.lockSupported !== remoteState?.lockSupported || d.mirrorSupported !== remoteState?.mirrorSupported ||
           JSON.stringify(d.devices) !== JSON.stringify(remoteState?.devices)) renderRemotes(d);
       remoteState = d;
     } catch (_) {
