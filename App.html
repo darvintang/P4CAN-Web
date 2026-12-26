@@ -1,12 +1,11 @@
 <!DOCTYPE html>
-<!-- P4CAN-v1:1798211778:HvogKKqR4aM+v5kzjgV4RT5oWgw49TH9jl+xBny+VVZc10U9OIY+9Vlzywpbw18XPB1QNSPegOijpWe2eC6HCw== -->
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="web-build" content="1798211778">
+<meta name="web-build" content="1798272223">
 <meta name="web-version" content="1.1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-V7HE7TsbEWWM3OgfH8ng7H1Y3ROEJBneM4bQdnmlaSA='; base-uri 'none'; form-action 'none'">
-<meta id="uiVersion" name="ui-version" content="e18ce7bf480e6d59">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-8KhmD7sLON4R/ctZecUszMh3NTbFKwQtu1wa0FR0O98='; base-uri 'none'; form-action 'none'">
+<meta id="uiVersion" name="ui-version" content="c000cc7799b1a376">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1119,7 +1118,7 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
           </select>
         </div>
         <div class="row">
-          <div class="lbl">免重启增强<span class="hint">默认开启：收到原车 0x331 后于 200 / 450 / 720 / 980 / 990 ms 发送，不即时发送；关闭后即时发送一次，撞锁时随机延迟 1～5 ms 重试一次</span></div>
+          <div class="lbl">免重启增强<span class="hint">默认开启：收到原车 0x331 后于 150 / 300 / 450 / 600 / 750 / 900 / 980 / 985 / 990 ms 发送，不即时发送；失败重试随机延迟 1、2、3 ms；关闭后即时发送一次，撞锁时按此延迟重试一次</span></div>
           <button class="sw" id="can331RetrySw" role="switch" aria-label="免重启增强" aria-checked="false" disabled></button>
         </div>
         <div class="row" id="sruRow">
@@ -1308,8 +1307,12 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
       </div>
 
       <div class="row">
-        <div class="lbl">强制远光<span class="hint">授权后，有杆连拉两次、无杆短按两次使远光常亮；再拉或短按一次关闭。</span></div>
-        <button class="sw" id="hsStrobeSw" data-frame="强制远光" aria-label="强制远光"></button>
+        <div class="lbl">远光提醒<span class="hint">开启后，有杆连拉两次、无杆短按两次，松开后闪远光 10 次，完成后自动停止。</span></div>
+        <button class="sw" id="hsStrobeSw" data-frame="远光提醒" aria-label="远光提醒"></button>
+      </div>
+      <div class="row">
+        <div class="lbl">强制远光<span class="hint">开启后，长拉拨杆或长按远光键满 1.5 秒开启；短拉或短按一次即可关闭。</span></div>
+        <button class="sw" id="hsLongForceSw" data-frame="强制远光" aria-label="强制远光"></button>
       </div>
       <div class="row">
         <div class="lbl">鸣笛爆闪<span class="hint" id="hsHornHint">按住喇叭时闪远光，松手停止</span></div>
@@ -3141,6 +3144,8 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
     setDisabled('apHbSw', !S.lighting || beamMode !== 2 && (!stalkLightSupported || light.highBeamMode == null));
     setSw('hsStrobeSw', !!light.highBeamStrobe);
     setDisabled('hsStrobeSw', !S.lighting);
+    setSw('hsLongForceSw', light.longPressHighBeam === true);
+    setDisabled('hsLongForceSw', typeof light.longPressHighBeam !== 'boolean');
     txt('apHbHint', !stalkLightSupported ? '随心远光仅支持有拨杆车型'
       : beamMode === 2 ? (light.freeHighBeamReady ? '随心已就绪 · 拉动远光拨杆' : '随心 · 等待车辆灯光信号')
       : '随心远光仅支持有拨杆车型');
@@ -3790,7 +3795,12 @@ async function refreshMoreAll() {
 
     bindToggle('hsStrobeSw', async (on) => {
       await jpost('/api/lighting/update?highBeamStrobe=' + (on ? 1 : 0));
-      return { kind: '仅配置', frame: '强制远光', note: on ? '已授权 · 连拉或短按两次开启，再操作一次关闭' : '关闭强制远光授权' };
+      return { kind: '仅配置', frame: '远光提醒', note: on ? '已开启 · 连拉或短按两次后闪 10 次' : '关闭远光提醒' };
+    }, refreshMoreAll);
+
+    bindToggle('hsLongForceSw', async (on) => {
+      await jpost('/api/lighting/update?longPressHighBeam=' + (on ? 1 : 0));
+      return { kind: '仅配置', frame: '强制远光', note: on ? '已开启 · 长拉或长按 1.5 秒切换' : '关闭强制远光授权' };
     }, refreshMoreAll);
 
     bindToggle('hsHornSw', async (on) => {
