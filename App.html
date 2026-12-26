@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- P4CAN-v1:1798285512:kU1Fn8BfMzL0YHFUDCjDHxzkFqiDhGUYVy98/BblCOz5UNNEj5mupoI5oxXc1aTAsnl5GZ3rmeoxGKFtmtKHCw== -->
+<!-- P4CAN-v1:1798291526:TJm1TNnpwmiiM/pYTB6G1jnWKNkVvqVkMd3GrZLatO61gpdnYbobwL3wv+aMACJOf4pgANv1Gh+k997Xa/a3Dg== -->
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="web-build" content="1798285512">
-<meta name="web-version" content="1.1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-8KhmD7sLON4R/ctZecUszMh3NTbFKwQtu1wa0FR0O98='; base-uri 'none'; form-action 'none'">
-<meta id="uiVersion" name="ui-version" content="9382233ba3e1e661">
+<meta name="web-build" content="1798291526">
+<meta name="web-version" content="1.1.1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-9wDh4KBt5m5Crbs7nlzlckfCrpel5lpesPao12RqLeA='; base-uri 'none'; form-action 'none'">
+<meta id="uiVersion" name="ui-version" content="13a52df684b3c246">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1303,13 +1303,18 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
     <div class="card">
       <div class="cardHead"><div><h2><i class="ci a" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 18h5.2M10.2 21h3.6"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.5.4.9 1 .9 1.7V17h5.6v-1.6c0-.7.4-1.3.9-1.7A6 6 0 0 0 12 3Z"/></svg></i>灯光功能</h2></div></div>
       <div class="row">
-        <div class="lbl">随心远光<span class="hint" id="apHbHint">随心远光仅支持有拨杆车型</span></div>
-        <button type="button" class="sw" id="apHbSw" role="switch" aria-label="随心远光" aria-checked="false" disabled></button>
+        <div class="lbl">随心自适应远光<span class="hint" id="apHbHint">随心自适应远光仅支持有拨杆车型</span></div>
+        <button type="button" class="sw" id="apHbSw" role="switch" aria-label="随心自适应远光" aria-checked="false" disabled></button>
       </div>
 
       <div class="row">
-        <div class="lbl">远光提醒<span class="hint">开启后，有杆连拉两次、无杆短按两次，松开后闪远光 10 次，完成后自动停止。</span></div>
-        <button class="sw" id="hsStrobeSw" data-frame="远光提醒" aria-label="远光提醒"></button>
+        <div class="lbl">远光提醒<span class="hint">开启后，按所选次数连拉拨杆或短按远光键，松开后闪远光 10 次，完成后自动停止。</span></div>
+        <div class="nagTools">
+          <select id="hsReminderCount" class="select" aria-label="远光提醒触发次数" style="max-width:82px" hidden disabled>
+            <option value="2">2 次</option><option value="3">3 次</option>
+          </select>
+          <button class="sw" id="hsStrobeSw" data-frame="远光提醒" aria-label="远光提醒"></button>
+        </div>
       </div>
       <div class="row">
         <div class="lbl">强制远光<span class="hint">开启后，长拉拨杆或长按远光键满 1.5 秒开启；短拉或短按一次即可关闭。</span></div>
@@ -3145,11 +3150,17 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
     setDisabled('apHbSw', !S.lighting || beamMode !== 2 && (!stalkLightSupported || light.highBeamMode == null));
     setSw('hsStrobeSw', !!light.highBeamStrobe);
     setDisabled('hsStrobeSw', !S.lighting);
+    const reminderSelect = $('hsReminderCount');
+    reminderSelect.hidden = light.highBeamStrobe !== true;
+    if (reminderSelect.dataset.busy !== '1') {
+      reminderSelect.value = String(light.reminderCount === 3 ? 3 : 2);
+      reminderSelect.disabled = ![2, 3].includes(light.reminderCount);
+    }
     setSw('hsLongForceSw', light.longPressHighBeam === true);
     setDisabled('hsLongForceSw', typeof light.longPressHighBeam !== 'boolean');
-    txt('apHbHint', !stalkLightSupported ? '随心远光仅支持有拨杆车型'
+    txt('apHbHint', !stalkLightSupported ? '随心自适应远光仅支持有拨杆车型'
       : beamMode === 2 ? (light.freeHighBeamReady ? '随心已就绪 · 拉动远光拨杆' : '随心 · 等待车辆灯光信号')
-      : '随心远光仅支持有拨杆车型');
+      : '随心自适应远光仅支持有拨杆车型');
     setSw('hsHornSw', !!(S.lighting && S.lighting.hornFlash));
     setDisabled('hsHornSw', !S.lighting);
     txt('hsHornHint', '按住喇叭每隔至少 100 ms 闪远光，最多 999 次，松手停止');
@@ -3791,13 +3802,23 @@ async function refreshMoreAll() {
 
     bindToggle('apHbSw', async (on) => {
       S.lighting = await jpost('/api/lighting/update?highBeamMode=' + (on ? 2 : 0));
-      return { kind: '仅配置', frame: '随心远光' };
+      return { kind: '仅配置', frame: '随心自适应远光' };
     }, refreshMoreAll);
 
     bindToggle('hsStrobeSw', async (on) => {
       await jpost('/api/lighting/update?highBeamStrobe=' + (on ? 1 : 0));
-      return { kind: '仅配置', frame: '远光提醒', note: on ? '已开启 · 连拉或短按两次后闪 10 次' : '关闭远光提醒' };
+      return { kind: '仅配置', frame: '远光提醒', note: on ? '已开启 · 按所选次数连拉或短按后闪 10 次' : '关闭远光提醒' };
     }, refreshMoreAll);
+    $('hsReminderCount').onchange = async e => {
+      const select = e.currentTarget;
+      if (select.dataset.busy === '1') return;
+      select.dataset.busy = '1'; select.disabled = true;
+      try {
+        await jpost('/api/lighting/update?reminderCount=' + select.value);
+        toast('远光提醒触发次数已保存');
+      } catch (e) { toast('失败：' + errText(e), true); }
+      finally { select.dataset.busy = '0'; await refreshMoreAll(); }
+    };
 
     bindToggle('hsLongForceSw', async (on) => {
       await jpost('/api/lighting/update?longPressHighBeam=' + (on ? 1 : 0));

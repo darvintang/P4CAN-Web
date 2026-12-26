@@ -1176,13 +1176,17 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     if(editionPreview&&['/api/lighting/stats','/api/lighting/update','/api/lighting/trigger','/api/lighting/high-beam/strobe','/api/lighting/high-beam/triple'].includes(path)){
       const reply=(value,status)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}});
       if(!['/api/lighting/stats','/api/lighting/update','/api/lighting/trigger'].includes(path))return reply({error:'not-found'},404);
-      const defaults={highBeamMode:0,highBeamStrobe:false,longPressHighBeam:false,hornFlash:false,rearFogStrobe:false,dynamicBrakeMode:0,hsSource:1};
+      const defaults={highBeamMode:0,highBeamStrobe:false,reminderCount:2,longPressHighBeam:false,hornFlash:false,rearFogStrobe:false,dynamicBrakeMode:0,hsSource:1};
       let lighting={...defaults};try{const old=JSON.parse(localStorage.getItem('p4DemoLighting')||'{}');for(const key of Object.keys(defaults))if(old[key]!==undefined)lighting[key]=old[key]}catch(e){}
       if(path.endsWith('/trigger'))return reply({error:params.get('action')==='rearFogStrobe'?'no-template':'invalid-action'},params.get('action')==='rearFogStrobe'?409:400);
       if(path.endsWith('/update')){
         if(params.has('hsSpeed')||params.has('hsHalfMs'))return reply({error:'retired-hs-speed'},400);
         const bools={highBeamStrobe:'invalid-strobe',longPressHighBeam:'invalid-long-press-high-beam',hornFlash:'invalid-horn-flash',rearFogStrobe:'invalid-rear-fog-strobe',apForcedHighBeam:'invalid-permission'};
-        if(![...Object.keys(bools),'highBeamMode','pilotMode','dynamicBrakeMode','pulseSource'].some(key=>params.has(key)))return reply({error:'no-setting'},400);
+        if(![...Object.keys(bools),'highBeamMode','pilotMode','dynamicBrakeMode','pulseSource','reminderCount'].some(key=>params.has(key)))return reply({error:'no-setting'},400);
+        if(params.has('reminderCount')){
+          if(!['2','3'].includes(params.get('reminderCount')))return reply({error:'invalid-reminder-count'},400);
+          lighting.reminderCount=Number(params.get('reminderCount'));
+        }
         for(const [key,error] of Object.entries(bools)){
           if(!params.has(key))continue;
           if(!['0','1'].includes(params.get(key)))return reply({error},400);
@@ -2412,13 +2416,18 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     <div class="card">
       <div class="cardHead"><div><h2><i class="ci a" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 18h5.2M10.2 21h3.6"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.5.4.9 1 .9 1.7V17h5.6v-1.6c0-.7.4-1.3.9-1.7A6 6 0 0 0 12 3Z"/></svg></i>灯光功能</h2></div></div>
       <div class="row">
-        <div class="lbl">随心远光<span class="hint" id="apHbHint">随心远光仅支持有拨杆车型</span></div>
-        <button type="button" class="sw" id="apHbSw" role="switch" aria-label="随心远光" aria-checked="false" disabled></button>
+        <div class="lbl">随心自适应远光<span class="hint" id="apHbHint">随心自适应远光仅支持有拨杆车型</span></div>
+        <button type="button" class="sw" id="apHbSw" role="switch" aria-label="随心自适应远光" aria-checked="false" disabled></button>
       </div>
 
       <div class="row">
-        <div class="lbl">远光提醒<span class="hint">开启后，有杆连拉两次、无杆短按两次，松开后闪远光 10 次，完成后自动停止。</span></div>
-        <button class="sw" id="hsStrobeSw" data-frame="远光提醒" aria-label="远光提醒"></button>
+        <div class="lbl">远光提醒<span class="hint">开启后，按所选次数连拉拨杆或短按远光键，松开后闪远光 10 次，完成后自动停止。</span></div>
+        <div class="nagTools">
+          <select id="hsReminderCount" class="select" aria-label="远光提醒触发次数" style="max-width:82px" hidden disabled>
+            <option value="2">2 次</option><option value="3">3 次</option>
+          </select>
+          <button class="sw" id="hsStrobeSw" data-frame="远光提醒" aria-label="远光提醒"></button>
+        </div>
       </div>
       <div class="row">
         <div class="lbl">强制远光<span class="hint">开启后，长拉拨杆或长按远光键满 1.5 秒开启；短拉或短按一次即可关闭。</span></div>
@@ -4350,11 +4359,17 @@ function showRemoteNotice(d, pushed = false) {
     setDisabled('apHbSw', !S.lighting || beamMode !== 2 && (!stalkLightSupported || light.highBeamMode == null));
     setSw('hsStrobeSw', !!light.highBeamStrobe);
     setDisabled('hsStrobeSw', !S.lighting);
+    const reminderSelect = $('hsReminderCount');
+    reminderSelect.hidden = light.highBeamStrobe !== true;
+    if (reminderSelect.dataset.busy !== '1') {
+      reminderSelect.value = String(light.reminderCount === 3 ? 3 : 2);
+      reminderSelect.disabled = ![2, 3].includes(light.reminderCount);
+    }
     setSw('hsLongForceSw', light.longPressHighBeam === true);
     setDisabled('hsLongForceSw', typeof light.longPressHighBeam !== 'boolean');
-    txt('apHbHint', !stalkLightSupported ? '随心远光仅支持有拨杆车型'
+    txt('apHbHint', !stalkLightSupported ? '随心自适应远光仅支持有拨杆车型'
       : beamMode === 2 ? (light.freeHighBeamReady ? '随心已就绪 · 拉动远光拨杆' : '随心 · 等待车辆灯光信号')
-      : '随心远光仅支持有拨杆车型');
+      : '随心自适应远光仅支持有拨杆车型');
     setSw('hsHornSw', !!(S.lighting && S.lighting.hornFlash));
     setDisabled('hsHornSw', !S.lighting);
     txt('hsHornHint', '按住喇叭每隔至少 100 ms 闪远光，最多 999 次，松手停止');
@@ -4998,13 +5013,23 @@ async function refreshMoreAll() {
 
     bindToggle('apHbSw', async (on) => {
       S.lighting = await jpost('/api/lighting/update?highBeamMode=' + (on ? 2 : 0));
-      return { kind: '仅配置', frame: '随心远光' };
+      return { kind: '仅配置', frame: '随心自适应远光' };
     }, refreshMoreAll);
 
     bindToggle('hsStrobeSw', async (on) => {
       await jpost('/api/lighting/update?highBeamStrobe=' + (on ? 1 : 0));
-      return { kind: '仅配置', frame: '远光提醒', note: on ? '已开启 · 连拉或短按两次后闪 10 次' : '关闭远光提醒' };
+      return { kind: '仅配置', frame: '远光提醒', note: on ? '已开启 · 按所选次数连拉或短按后闪 10 次' : '关闭远光提醒' };
     }, refreshMoreAll);
+    $('hsReminderCount').onchange = async e => {
+      const select = e.currentTarget;
+      if (select.dataset.busy === '1') return;
+      select.dataset.busy = '1'; select.disabled = true;
+      try {
+        await jpost('/api/lighting/update?reminderCount=' + select.value);
+        toast('远光提醒触发次数已保存');
+      } catch (e) { toast('失败：' + errText(e), true); }
+      finally { select.dataset.busy = '0'; await refreshMoreAll(); }
+    };
 
     bindToggle('hsLongForceSw', async (on) => {
       await jpost('/api/lighting/update?longPressHighBeam=' + (on ? 1 : 0));
