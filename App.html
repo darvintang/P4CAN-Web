@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- P4CAN-v1:1798272223:FSx9pYdgw+5JXpXabuwVcUTgWZHkBgNYwjNdyq/AuOFvR0imuK7veeol5zppuGbzqs3PLVZijUQQE3dp4CqvCQ== -->
+<!-- P4CAN-v1:1798285512:kU1Fn8BfMzL0YHFUDCjDHxzkFqiDhGUYVy98/BblCOz5UNNEj5mupoI5oxXc1aTAsnl5GZ3rmeoxGKFtmtKHCw== -->
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="web-build" content="1798272223">
+<meta name="web-build" content="1798285512">
 <meta name="web-version" content="1.1.0">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-8KhmD7sLON4R/ctZecUszMh3NTbFKwQtu1wa0FR0O98='; base-uri 'none'; form-action 'none'">
-<meta id="uiVersion" name="ui-version" content="c000cc7799b1a376">
+<meta id="uiVersion" name="ui-version" content="9382233ba3e1e661">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1108,7 +1108,7 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
       </div>
       <div class="subpanel" id="eapRestorePanel" hidden>
         <div class="row">
-          <div class="lbl">上电补发<span class="hint">上电阶段补发 0x331 · 默认开启</span></div>
+          <div class="lbl">上电补发<span class="hint">上电阶段补发 0x331 · 默认开启 · 如果休眠唤醒请关闭</span></div>
           <button class="sw" id="can331BootSw" role="switch" aria-label="上电补发" aria-checked="false" disabled></button>
         </div>
         <div class="row">
@@ -1119,7 +1119,7 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
           </select>
         </div>
         <div class="row">
-          <div class="lbl">免重启增强<span class="hint">默认开启：收到原车 0x331 后于 150 / 300 / 450 / 600 / 750 / 900 / 980 / 985 / 990 ms 发送，不即时发送；失败重试随机延迟 1、2、3 ms；关闭后即时发送一次，撞锁时按此延迟重试一次</span></div>
+          <div class="lbl">免重启增强<span class="hint">收到原车 0x331 后即时发送一次；默认开启增强，另于 300 / 600 / 900 / 980 / 990 ms 补发，失败重试随机延迟 1、2、3 ms；关闭增强后仅即时发送一次</span></div>
           <button class="sw" id="can331RetrySw" role="switch" aria-label="免重启增强" aria-checked="false" disabled></button>
         </div>
         <div class="row" id="sruRow">

@@ -2213,7 +2213,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       </div>
       <div class="subpanel" id="eapRestorePanel" hidden>
         <div class="row">
-          <div class="lbl">上电补发<span class="hint">上电阶段补发 0x331 · 默认开启</span></div>
+          <div class="lbl">上电补发<span class="hint">上电阶段补发 0x331 · 默认开启 · 如果休眠唤醒请关闭</span></div>
           <button class="sw" id="can331BootSw" role="switch" aria-label="上电补发" aria-checked="false" disabled></button>
         </div>
         <div class="row">
@@ -2224,7 +2224,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
           </select>
         </div>
         <div class="row">
-          <div class="lbl">免重启增强<span class="hint">默认开启：收到原车 0x331 后于 150 / 300 / 450 / 600 / 750 / 900 / 980 / 985 / 990 ms 发送，不即时发送；失败重试随机延迟 1、2、3 ms；关闭后即时发送一次，撞锁时按此延迟重试一次</span></div>
+          <div class="lbl">免重启增强<span class="hint">收到原车 0x331 后即时发送一次；默认开启增强，另于 300 / 600 / 900 / 980 / 990 ms 补发，失败重试随机延迟 1、2、3 ms；关闭增强后仅即时发送一次</span></div>
           <button class="sw" id="can331RetrySw" role="switch" aria-label="免重启增强" aria-checked="false" disabled></button>
         </div>
         <div class="row" id="sruRow">
