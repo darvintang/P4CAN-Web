@@ -5449,16 +5449,16 @@ async function refreshMoreAll() {
         a.click();
         setTimeout(() => { try { document.body.removeChild(a); } catch (_) {} URL.revokeObjectURL(url); }, 3000);
         toast((rows > 0 ? '已生成 ' + rows + ' 行 CSV' : '已生成 CSV') + ' · 若没弹保存框，请到浏览器下载列表查看');
+      } catch (e) {
+        txt('capDownloadText', '下载失败：' + errText(e));
+        toast('下载失败：' + errText(e), true);
+      } finally {
         captureDownloadHideTimer = setTimeout(() => {
           $('capDownload').style.display = 'none';
           $('capDownloadProgress').value = 0;
           txt('capDownloadText', '');
           captureDownloadHideTimer = null;
         }, 3000);
-      } catch (e) {
-        txt('capDownloadText', '下载失败：' + errText(e));
-        toast('下载失败：' + errText(e), true);
-      } finally {
         csv.textContent = oldLabel;
         csv.dataset.busy = '0';
       }
