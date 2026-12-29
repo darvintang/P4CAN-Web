@@ -1114,18 +1114,20 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       return send({rows:[{time:'00:00:01.600',timeMs:1600,bus:'CAN 2',source:'TX',txStatus:'blocked',
         txReason:'admission-closed',id:0x331,mux:null,dlc:0,data:''}]});
     if(editionPreview&&path==='/api/eap-norestart/stats'){
-      const pending=can331.bootReplay&&['pending','limit'].includes(query.get('previewBoot331'));
-      const bootRan=can331.bootReplay,ended=bootRan&&!pending;
-      const bootTailPeriodMs=Number(query.get('previewBootAgeMs')||0)<60000?50:Number(query.get('previewBootAgeMs')||0)<240000?200:500;
+      const bootAgeMs=Number(query.get('previewBootAgeMs')||0),bootScenario=query.get('previewBoot331');
+      const timedOut=bootScenario==='limit'||bootAgeMs>=10000;
+      const pending=can331.bootReplay&&bootScenario==='pending'&&!timedOut;
+      const bootRan=can331.bootReplay,ended=bootRan&&!pending,stockSeen=ended&&!timedOut;
+      const bootTailPeriodMs=50;
       return send({...can331,prereq:features.banned&&features.tlsscRestore,
-        cacheValid:true,cacheHex:'1B0000000000',stockRx:20,
-        bootFirstStockSeen:ended,bootFirstStockMs:ended?1200:0,
-        bootEnded:ended,bootEndMs:ended?1700:0,
-        bootEndReason:ended?1:0,bootEndOk:ended?32:0,
+        cacheValid:true,cacheHex:'1B0000000000',stockRx:stockSeen?20:0,
+        bootFirstStockSeen:stockSeen,bootFirstStockMs:stockSeen?1200:0,
+        bootEnded:ended,bootEndMs:ended?(timedOut?10000:1700):0,
+        bootEndReason:ended?(timedOut?2:1):0,bootEndOk:ended?32:0,
         bootEndFail:ended?1:0,bootEndAttempts:ended?33:0,
         blocked331:Array.from({length:13},(_,i)=>query.get('preview331Blocked')==='1'&&[5,6,12].includes(i)?[i+1,1600]:[0,0]),
         bootOk:bootRan?32:0,bootFail:bootRan?1:0,bootAttempts:bootRan?33:0,
-        bootTailActive:pending,bootAttemptLimit:0,
+        bootTailActive:pending,bootAttemptLimit:0,bootWindowLimitMs:10000,
         bootTailPeriodMs,bootTailRateHz:1000/bootTailPeriodMs,bootPrimeDone:bootRan});
     }
     if(path==='/api/service-mode/replay/log'||path==='/api/eap-nr/stats')return send(replayLog());
@@ -1510,6 +1512,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   const previewSeats={R:{pos:{track:128,back:92,lift:54,tilt:18},occ:{name:"01",track:120,back:93,lift:54,tilt:16}},L:{pos:{track:86,back:107,lift:65,tilt:21}}};
   let previewSeatAuto=false,previewSeatReturn=false,previewSeatActive=null,previewSeatClosed=0;
   const previewSeatSpeed=Number(url.searchParams.get('previewSeatSpeed')??0);
+  const previewSeatFresh=side=>!editionPreview||url.searchParams.get('previewSeatStale')!==side;
   function seatPreviewReason(side){
     if(side==='L'){
       if(!Number.isFinite(previewSeatSpeed)||previewSeatSpeed<0){
@@ -1522,7 +1525,8 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     const seat=previewSeats[side];
     if(previewSeatActive&&performance.now()-previewSeatActive.ms>=750){previewSeatClosed=previewSeatActive.session;previewSeatActive=null;}
     const reason=seatPreviewReason(side);
-    return {...seat,ok:true,fresh:true,occupied:true,buckled:true,supported:true,available:reason==='ready',
+    const fresh=previewSeatFresh(side);
+    return {...seat,pos:fresh?seat.pos:undefined,ok:true,fresh,occupied:true,buckled:true,supported:true,available:reason==='ready',
       reason,mode:previewSeatActive?'manual':'idle',result:seat.result||'none',
       autoEnabled:previewSeatAuto,returnUnoccupied:previewSeatReturn,txOk:seat.txOk||0,txFail:0};
   }
@@ -1779,7 +1783,18 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
         const side=searchParams.get('side'),seat=previewSeats[side];
         if(!seat)return json({ok:false,error:'side'},400);
         seatPreviewReply(side);
-        if(pathname.endsWith("/save"))seat[searchParams.get("slot")]={...seat.pos,name:searchParams.get("name")};
+        if(pathname.endsWith('/save')){
+          const slot=searchParams.get('slot'), name=(searchParams.get('name')||'').trim();
+          if(editionPreview){
+            const state=seatPreviewReply(side);
+            const fail=(error,status)=>json({...state,ok:false,error},status);
+            if((slot!=='occ'&&slot!=='unocc')||!name||encodeURIComponent(name).replace(/%[0-9a-f]{2}/gi,'x').length>48)return fail('slot/name',400);
+            if(Array.from(name).some(ch=>ch.charCodeAt(0)<32))return fail('name',400);
+            if(!state.fresh)return fail('stale',409);
+            if(previewSeatActive)return fail('busy',409);
+          }
+          seat[slot]={...seat.pos,name};
+        }
         if(pathname.endsWith('/action')){
           const action=searchParams.get('action'),session=Number(searchParams.get('session'));
           if(action==='stop'){
@@ -1795,7 +1810,21 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
             previewSeatActive={side,session,ms:performance.now()};seat.pos[direction[0]]+=direction[1];seat.result='none';seat.txOk=(seat.txOk||0)+1;
           }else if(action==='recall'){
             const reason=seatPreviewReason(side);if(reason!=='ready')return json({ok:false,reason},409);
-            const record=seat[searchParams.get('slot')];if(!record)return json({ok:false,error:'no-slot'},409);
+            const slot=searchParams.get('slot');
+            const record=seat[slot];
+            if(editionPreview){
+              const state=seatPreviewReply(side);
+              const fail=(error,status=409)=>json({...state,ok:false,error},status);
+              if(slot!=='occ'&&slot!=='unocc')return fail('slot',400);
+              if(previewSeatActive)return fail('busy');
+              if(!record)return fail('no-slot');
+              if(!state.fresh)return fail('stale');
+              if(session&&session<=previewSeatClosed)return fail('expired-session');
+              if(session)previewSeatClosed=session;
+              if(['track','back','lift','tilt'].every(k=>Math.abs(seat.pos[k]-record[k])<=5)){
+                seat.result='already-there';return json({...seatPreviewReply(side),ok:false,error:'already-there'},409);
+              }
+            } else if(!record)return json({ok:false,error:'no-slot'},409);
             for(const k of ['track','back','lift','tilt'])seat.pos[k]=record[k];seat.result='reached';
           }else return json({ok:false,error:'action'},400);
         }
@@ -2217,7 +2246,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       </div>
       <div class="subpanel" id="eapRestorePanel" hidden>
         <div class="row">
-          <div class="lbl">上电补发<span class="hint">上电阶段补发 0x331 · 默认开启 · 如果休眠唤醒请关闭</span></div>
+          <div class="lbl">上电补发<span class="hint">从首批 10 帧开始最多补发 10 秒 · 首个原车 0x331 后 500 ms 与 10 秒先到即停止 · 默认开启 · 如果休眠唤醒请关闭</span></div>
           <button class="sw" id="can331BootSw" role="switch" aria-label="上电补发" aria-checked="false" disabled></button>
         </div>
         <div class="row">
@@ -3554,6 +3583,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       boot331EndLogged = true;
       logTx('任务结束', '0x331 上电补发', '设备上电后 ' + s.bootEndMs + ' ms · ' +
         (s.bootEndReason === 1 ? '收到首帧后 500 ms 到期' :
+          s.bootEndReason === 2 ? '上电补发 10 秒窗口到期' :
           s.bootEndReason === 3 ? '开关变更，任务已取消' : '上电补发任务已结束') +
         ' · 成功入队 ' + s.bootEndOk + ' 帧 · 失败 ' + s.bootEndFail +
         ' 次 · 总尝试 ' + s.bootEndAttempts + ' 次（入队不代表总线发送完成）');
@@ -4399,6 +4429,7 @@ function seatMoving(){return !!seatHold||seatActing||seatStops>0||seatStopUnconf
 function seatCanMove(){return seatData.supported===true&&seatData.available===true&&!seatSaving&&!seatConfigSaving&&!seatMoving()&&!seatMoveFlight}
 // 已知原因映射为中文，未知代码保留在括号中帮助诊断。
 function seatReason(reason){return seatText[reason]||seatText.unknown+(reason?' ('+reason+')':'')}
+const seatRequestErrors={'no-slot':'该位置尚未保存。','nvs-write':'设备未能写入座椅记忆。','expired-session':'操作会话已失效，请重新操作。','slot/name':'记忆槽位或名称无效。',name:'名称含无效字符。'};
 function renderSeat(data){
   // 统一绘制位置、占位/安全带、保存槽和动作结果；按当前可用性更新移动/回位/配置按钮。
   seatData=data;
@@ -4423,7 +4454,7 @@ function renderSeat(data){
     b.disabled=seatHold?.button===b?false:!seatCanMove();
     b.setAttribute('aria-pressed',String(seatHold?.button===b));
   }
-  for(const b of document.querySelectorAll('#panelSeat [data-recall]'))b.disabled=!data[b.dataset.recall]||!seatCanMove();
+  for(const b of document.querySelectorAll('#panelSeat [data-recall]'))b.disabled=data.fresh!==true||!data[b.dataset.recall]||!seatCanMove();
   const configKnown=typeof data.autoEnabled==='boolean'&&typeof data.returnUnoccupied==='boolean';
   $('seatAuto').checked=data.autoEnabled===true;$('seatReturn').checked=data.returnUnoccupied===true;
   $('seatAuto').disabled=$('seatReturn').disabled=seatSide!=='R'||!configKnown||data.supported!==true||seatConfigSaving;
@@ -4448,7 +4479,11 @@ async function seatPost(url){
   try{
     const response=await fetch(url,{method:'POST',signal:controller.signal});
     let body={};try{body=await response.json()}catch(e){}
-    if(!response.ok||body.ok===false||body.success===false||body.error)throw Error(body.reason?seatReason(body.reason):body.error||('HTTP '+response.status));
+    if(!response.ok||body.ok===false||body.success===false||body.error){
+      const code=body.error||(body.reason!=='ready'&&body.reason);
+      const error=Error(code?(seatRequestErrors[code]||seatReason(code)):('HTTP '+response.status));
+      error.code=code;throw error;
+    }
     return body;
   }finally{clearTimeout(timer)}
 }
@@ -4518,10 +4553,10 @@ for(const b of document.querySelectorAll('#panelSeat [data-side]'))b.onclick=()=
   $('seatNotice').textContent='';renderSeat({});fetchSeat();
 };
 for(const b of document.querySelectorAll('#panelSeat [data-recall]'))b.onclick=async()=>{
-  if(b.disabled||!seatCanMove()||!seatData[b.dataset.recall])return;
+  if(b.disabled||seatData.fresh!==true||!seatCanMove()||!seatData[b.dataset.recall])return;
   const side=seatSide,epoch=++seatEpoch;++seatRequest;seatActing=true;renderSeat(seatData);
   try{await seatPost('/api/seat/action?side='+side+'&action=recall&slot='+b.dataset.recall+'&session='+nextSeatSession());if(epoch===seatEpoch&&side===seatSide)$('seatNotice').textContent=seatText.recallSent}
-  catch(e){if(epoch===seatEpoch&&side===seatSide)$('seatNotice').textContent=seatText.failed+seatError(e)}
+  catch(e){if(epoch===seatEpoch&&side===seatSide)$('seatNotice').textContent=e.code==='already-there'?seatText['already-there']:seatText.failed+seatError(e)}
   finally{if(epoch===seatEpoch&&side===seatSide){await fetchSeat();if(epoch===seatEpoch&&side===seatSide){seatActing=false;renderSeat(seatData)}}}
 };
 for(const b of document.querySelectorAll('#panelSeat [data-save]'))b.onclick=async()=>{

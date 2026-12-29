@@ -1,12 +1,11 @@
 <!DOCTYPE html>
-<!-- P4CAN-v1:1798336389:MHGOBXffwgRRNbKizqwxfOAcV/bGDIyDFZZMj9sqgE7+vWFD9elNBsGVr2dsnA9hb3gQ/D3PYr5d6NzBl4adCA== -->
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="web-build" content="1798336389">
+<meta name="web-build" content="1798536079">
 <meta name="web-version" content="1.1.2">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-vsIKFP75REKfHIGtsnSHmMD8ZU0j6qdYX9Scp/thI6w='; base-uri 'none'; form-action 'none'">
-<meta id="uiVersion" name="ui-version" content="7edf62d78ffbadac">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-Vi2oE8TD6a/1kCZLYvYBA/4C1vyi3j9p9ORzq4iSHk4='; base-uri 'none'; form-action 'none'">
+<meta id="uiVersion" name="ui-version" content="a4091247c800d509">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1108,7 +1107,7 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
       </div>
       <div class="subpanel" id="eapRestorePanel" hidden>
         <div class="row">
-          <div class="lbl">上电补发<span class="hint">上电阶段补发 0x331 · 默认开启 · 如果休眠唤醒请关闭</span></div>
+          <div class="lbl">上电补发<span class="hint">从首批 10 帧开始最多补发 10 秒 · 首个原车 0x331 后 500 ms 与 10 秒先到即停止 · 默认开启 · 如果休眠唤醒请关闭</span></div>
           <button class="sw" id="can331BootSw" role="switch" aria-label="上电补发" aria-checked="false" disabled></button>
         </div>
         <div class="row">
@@ -2452,6 +2451,7 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
       boot331EndLogged = true;
       logTx('任务结束', '0x331 上电补发', '设备上电后 ' + s.bootEndMs + ' ms · ' +
         (s.bootEndReason === 1 ? '收到首帧后 500 ms 到期' :
+          s.bootEndReason === 2 ? '上电补发 10 秒窗口到期' :
           s.bootEndReason === 3 ? '开关变更，任务已取消' : '上电补发任务已结束') +
         ' · 成功入队 ' + s.bootEndOk + ' 帧 · 失败 ' + s.bootEndFail +
         ' 次 · 总尝试 ' + s.bootEndAttempts + ' 次（入队不代表总线发送完成）');
@@ -3190,6 +3190,7 @@ function seatMoving(){return !!seatHold||seatActing||seatStops>0||seatStopUnconf
 function seatCanMove(){return seatData.supported===true&&seatData.available===true&&!seatSaving&&!seatConfigSaving&&!seatMoving()&&!seatMoveFlight}
 // 已知原因映射为中文，未知代码保留在括号中帮助诊断。
 function seatReason(reason){return seatText[reason]||seatText.unknown+(reason?' ('+reason+')':'')}
+const seatRequestErrors={'no-slot':'该位置尚未保存。','nvs-write':'设备未能写入座椅记忆。','expired-session':'操作会话已失效，请重新操作。','slot/name':'记忆槽位或名称无效。',name:'名称含无效字符。'};
 function renderSeat(data){
   // 统一绘制位置、占位/安全带、保存槽和动作结果；按当前可用性更新移动/回位/配置按钮。
   seatData=data;
@@ -3214,7 +3215,7 @@ function renderSeat(data){
     b.disabled=seatHold?.button===b?false:!seatCanMove();
     b.setAttribute('aria-pressed',String(seatHold?.button===b));
   }
-  for(const b of document.querySelectorAll('#panelSeat [data-recall]'))b.disabled=!data[b.dataset.recall]||!seatCanMove();
+  for(const b of document.querySelectorAll('#panelSeat [data-recall]'))b.disabled=data.fresh!==true||!data[b.dataset.recall]||!seatCanMove();
   const configKnown=typeof data.autoEnabled==='boolean'&&typeof data.returnUnoccupied==='boolean';
   $('seatAuto').checked=data.autoEnabled===true;$('seatReturn').checked=data.returnUnoccupied===true;
   $('seatAuto').disabled=$('seatReturn').disabled=seatSide!=='R'||!configKnown||data.supported!==true||seatConfigSaving;
@@ -3239,7 +3240,11 @@ async function seatPost(url){
   try{
     const response=await fetch(url,{method:'POST',signal:controller.signal});
     let body={};try{body=await response.json()}catch(e){}
-    if(!response.ok||body.ok===false||body.success===false||body.error)throw Error(body.reason?seatReason(body.reason):body.error||('HTTP '+response.status));
+    if(!response.ok||body.ok===false||body.success===false||body.error){
+      const code=body.error||(body.reason!=='ready'&&body.reason);
+      const error=Error(code?(seatRequestErrors[code]||seatReason(code)):('HTTP '+response.status));
+      error.code=code;throw error;
+    }
     return body;
   }finally{clearTimeout(timer)}
 }
@@ -3309,10 +3314,10 @@ for(const b of document.querySelectorAll('#panelSeat [data-side]'))b.onclick=()=
   $('seatNotice').textContent='';renderSeat({});fetchSeat();
 };
 for(const b of document.querySelectorAll('#panelSeat [data-recall]'))b.onclick=async()=>{
-  if(b.disabled||!seatCanMove()||!seatData[b.dataset.recall])return;
+  if(b.disabled||seatData.fresh!==true||!seatCanMove()||!seatData[b.dataset.recall])return;
   const side=seatSide,epoch=++seatEpoch;++seatRequest;seatActing=true;renderSeat(seatData);
   try{await seatPost('/api/seat/action?side='+side+'&action=recall&slot='+b.dataset.recall+'&session='+nextSeatSession());if(epoch===seatEpoch&&side===seatSide)$('seatNotice').textContent=seatText.recallSent}
-  catch(e){if(epoch===seatEpoch&&side===seatSide)$('seatNotice').textContent=seatText.failed+seatError(e)}
+  catch(e){if(epoch===seatEpoch&&side===seatSide)$('seatNotice').textContent=e.code==='already-there'?seatText['already-there']:seatText.failed+seatError(e)}
   finally{if(epoch===seatEpoch&&side===seatSide){await fetchSeat();if(epoch===seatEpoch&&side===seatSide){seatActing=false;renderSeat(seatData)}}}
 };
 for(const b of document.querySelectorAll('#panelSeat [data-save]'))b.onclick=async()=>{
