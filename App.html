@@ -1,11 +1,12 @@
 <!DOCTYPE html>
+<!-- P4CAN-v1:1798547180:KEFq1nPzEQTGY1v810fHYduB77kjfRwzHTGOzitKu2P49PPXmDm/dCWYPdC8Lbx52qeRbF48IIbqZtyLsDwTCQ== -->
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="web-build" content="1798536079">
+<meta name="web-build" content="1798547180">
 <meta name="web-version" content="1.1.2">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-Vi2oE8TD6a/1kCZLYvYBA/4C1vyi3j9p9ORzq4iSHk4='; base-uri 'none'; form-action 'none'">
-<meta id="uiVersion" name="ui-version" content="a4091247c800d509">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-aktqVaIhURGS0QVmuQ4CteD2uepnPusKwNZCFtBZlOg='; base-uri 'none'; form-action 'none'">
+<meta id="uiVersion" name="ui-version" content="9719116eef21349b">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -660,30 +661,7 @@ body[data-back-hand="left"] #panelFloatingBack{right:auto;left:max(16px,calc(50%
 #panelFloatingBack:not([hidden]) + .tabbar{display:none}
 body:has(#panelFloatingBack:not([hidden])){--navh:0px}
 body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(--nav-bottom) + 84px)}
-#panelSeat .seatTabs,#panelSeat .seatGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-#panelSeat .seatBox{font-size:12px;color:var(--ink);padding-bottom:12px}
-#panelSeat .seatTabs{margin-top:10px}
-#panelSeat .seatBox button{font:inherit;min-height:42px;border:1px solid var(--hair);border-radius:11px;background:var(--glass-thin);color:inherit;padding:4px;letter-spacing:0}
-#panelSeat .seatTabs button{background:transparent;color:var(--muted)}
-#panelSeat .seatTabs button[aria-pressed=true]{font-weight:600;background:rgba(10,132,255,.09);border-color:rgba(10,132,255,.34);color:var(--blue)}
-#panelSeat .seatBox button:disabled,#panelSeat .toggle:has(input:disabled){opacity:.6}
-#panelSeat .seatPad{display:grid;grid-template-columns:35% 1fr;gap:12px;margin:12px 0 15px}
-#panelSeat .seatPad svg{width:100%;max-width:126px;place-self:center;color:var(--muted)}
-#panelSeat .seatPad button{min-height:55px;font-size:11.5px;touch-action:none;user-select:none;-webkit-user-select:none}
-#panelSeat .seatPad button[aria-pressed=true]{background:var(--blue);color:white}
-#panelSeat .seatPad span{display:block;font-size:15px}
-#panelSeat button.seatStop{width:100%;margin:6px 0 10px;border-color:rgba(255,69,58,.32);color:var(--red);font-weight:550}
-#panelSeat small{display:block;color:var(--muted);margin-top:3px;font-size:10.5px;line-height:1.45}
-#panelSeat .sectiontitle{font-size:12px;font-weight:550}
 #cabinCard .subpanel summary.row{font-size:12px;padding:10px 0;border:0}
-#panelSeat details .seatLine{font-size:11.5px;color:var(--muted)}
-#panelSeat details .seatLine span{color:var(--ink)}
-#panelSeat table{width:100%;table-layout:fixed;text-align:center;font-size:11px;font-variant-numeric:tabular-nums}
-#panelSeat th,#panelSeat td{padding:7px 0;overflow-wrap:anywhere}
-#seatNotice,#panelSeat details{overflow-wrap:anywhere}
-#panelSeat .seatWarn{color:var(--amber);font-size:11.5px;line-height:1.45}
-#panelSeat .seatLine{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;overflow-wrap:anywhere}
-#panelSeat input.sw{appearance:none;margin:0}
 #doorPanel .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #doorPanel [data-door]{min-height:44px;font-weight:600;background:var(--glass-thin);color:var(--muted)}
 #doorPanel [data-door]::before{content:"✓";display:inline-block;width:18px;margin-right:5px;visibility:hidden}
@@ -704,8 +682,6 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
 #cabinCard summary{cursor:pointer}
 #cabinCard summary.row{list-style:none}
 #cabinCard summary.row::-webkit-details-marker{display:none}
-#panelSeat>summary{border-bottom:0}
-#panelSeat:not([open])>summary{padding-bottom:0}
 </style>
 
 <style>
@@ -1258,43 +1234,6 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
           <div class="note" role="status" id="doorMessage"></div>
           <details id="doorDiagnostic" hidden><summary class="row">最近请求<span class="nagChev" aria-hidden="true"></span></summary><div class="note" style="white-space:pre-wrap" id="doorDiagnosticText"></div></details>
           <details id="doorAvailability" hidden><summary class="row">可用性诊断<span class="nagChev" aria-hidden="true"></span></summary><div class="note" style="white-space:pre-wrap" id="doorAvailabilityText"></div></details>
-        </div>
-      </details>
-      <details id="panelSeat">
-        <summary class="row"><span class="lbl">座椅控制<span class="hint" id="seatStatus">等待座椅状态</span></span><span class="nagChev" aria-hidden="true"></span></summary>
-        <div class="seatBox subpanel">
-<div class="note">长按方向移动，松开即停。自动回位仅用于副驾驶座椅。</div>
-<div class="note" id="seatAvailability" role="status">等待实时位置数据后可保存记录。</div>
-<div class="seatTabs"><button data-side="R" aria-pressed="true">副驾驶</button><button data-side="L" aria-pressed="false">主驾驶</button></div>
-<div class="seatPad"><svg aria-hidden="true" viewBox="0 0 112 148" fill="var(--glass)" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-<path d="M83 29l-2 9M28 119v11m46-11v11M16 131h71"/>
-<rect x="76" y="8" width="21" height="23" rx="7" transform="rotate(15 86 20)"/>
-<path d="M66 95c-7-10-7-19-3-31l9-23q2-6 9-4l7 2q6 2 4 10L79 92q-2 7-8 7Z"/>
-<path d="M12 105q0-14 14-14c15 0 22 9 43 9h7a9 9 0 0 1 0 18H25q-13 0-13-13Z"/>
-<path d="M25 106h17"/><circle cx="72" cy="109" r="3" fill="currentColor"/></svg><div class="seatGrid">
-<button data-move="trackF" disabled><span aria-hidden="true">←</span>前移</button>
-<button data-move="trackB" disabled><span aria-hidden="true">→</span>后移</button>
-<button data-move="liftUp" disabled><span aria-hidden="true">↑</span>升高</button>
-<button data-move="liftDown" disabled><span aria-hidden="true">↓</span>降低</button>
-<button data-move="backF" disabled><span aria-hidden="true">↗</span>靠背直立</button>
-<button data-move="backB" disabled><span aria-hidden="true">↘</span>靠背后仰</button>
-<button data-move="tiltUp" disabled><span aria-hidden="true">⤴</span>坐垫上翘</button>
-<button data-move="tiltDown" disabled><span aria-hidden="true">⤵</span>坐垫下倾</button>
-</div></div>
-<div class="sectiontitle" style="margin-bottom:8px">位置记录</div>
-<div class="seatGrid"><button data-save="occ" disabled>存有人位</button><button data-save="unocc" disabled>存无人位</button>
-<button data-recall="occ" disabled>回有人位</button><button data-recall="unocc" disabled>回无人位</button></div>
-<button class="seatStop" id="seatStop">停止</button><div class="note" id="seatNotice" role="status"></div>
-<label class="seatLine"><span>有人入座自动回位<small>占位 + 安全带</small></span><input class="sw" id="seatAuto" type="checkbox" role="switch" disabled></label>
-<label class="seatLine"><span>无人离座归位<small>解带且空 1.5 秒</small></span><input class="sw" id="seatReturn" type="checkbox" role="switch" disabled></label>
-<small id="seatConfigHint">自动设置仅适用于副驾驶座椅。</small>
-<small class="seatLine">记录保存在本设备中。保存位置不会移动座椅，也不会修改车辆驾驶员配置。</small>
-<details><summary class="row">座椅状态与诊断<span class="nagChev" aria-hidden="true"></span></summary>
-<div class="seatLine">乘员 · 安全带<span id="seatBelt">—</span></div>
-<div class="seatLine">有人位<span id="seatName0">—</span></div><div class="seatLine">无人位<span id="seatName1">—</span></div>
-<div class="seatLine">运行模式<span id="seatMode">—</span></div><div class="seatLine">移动结果<span id="seatResult">—</span></div><div class="seatLine">发送成功 / 失败<span id="seatTx">—</span></div>
-<table><thead><tr><th></th><th>前后</th><th>靠背</th><th>高度</th><th>倾斜</th></tr></thead><tbody id="seatValues"></tbody></table>
-</details><div class="seatWarn">⚠ 移动座椅前确认周围无人、无物品夹住。主驾车速不超过 90 km/h；无有效车速时按 0 处理；副驾无速度限制。</div>
         </div>
       </details>
     </div>
@@ -2578,7 +2517,7 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
   }
 
 
-  // 导航切换 active 类及 URL hash，并按页面启动一次状态刷新；离开座椅面板时先发停止请求。
+  // 导航切换 active 类及 URL hash，并按页面启动一次状态刷新。
   // 详情页隐藏底部标签并保留返回来源；页面切换同时更新实时推送订阅主题。
   function showPage(id, updateHash = true, detail = false) {
     if (!document.getElementById(id)) return;
@@ -2588,7 +2527,6 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
       S.boardBackDetail = !$('panelFloatingBack').hidden;
     }
     $('panelFloatingBack').hidden = id !== 'p-board' && id !== 'p-about' && id !== 'p-battery' && (!detail || id === 'p-home');
-    if (S.page === 'p-more' && id !== 'p-more' && $('panelSeat').open) leaveSeatPanel();
     if (enteringPage && S.page) cancelPageReads(S.page);
     S.page = id;
     document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === id));
@@ -3178,174 +3116,6 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
   }
 
 
-// 座椅交互按 side、请求序号和操作 epoch 隔离旧响应；长按每 400 ms 续发同 session 的移动请求。
-// 松开、失焦、隐藏或离页都会结束长按并请求停止；停止未确认期间禁止开始新的移动。
-let seatSide='R',seatData={},seatRequest=0,seatSaving=false;
-const seatText={"labels":["有人位","无人位"],"live":"位置数据正常","stale":"无位置数据","saving":"正在保存位置…","waiting":"等待座椅状态。","ready":"可以操作","speed-unavailable":"主驾座椅暂不可用：等待有效车速数据。","speed-limit":"车速超过 90 km/h，主驾座椅暂不可用。","template-unavailable":"等待车辆座椅控制报文。","transport-unavailable":"座椅通信不可用，请检查 CAN 连接。","unsupported":"此车型不支持座椅控制。","stopping":"正在停止，等待确认。","busy":"座椅控制忙，请稍后再试。","unknown":"座椅控制不可用，请刷新状态后重试。","idle":"空闲","manual":"手动移动中","occupied":"正在回有人位","empty":"正在回无人位","reached":"已到达目标","already-there":"已在目标位置","yielded":"已让行车辆手动操作","timeout":"移动超时","cancelled":"移动已取消","unavailable":"移动不可用","none":"暂无移动结果","beltOccupied":"有人","beltEmpty":"无人","belted":"已系","unbelted":"未系","current":"当前","unsaved":"未保存","readFailed":"读取失败","connection":"无法读取座椅数据，请检查与设备的连接。","failed":"请求失败：","stopFailed":"停止未确认，请重试停止：","stopSent":"停止请求已接受，正在确认座椅状态。","moveSent":"已请求移动，松开停止。","recallSent":"回位请求已接受，正在确认进度。","savePrefix":"保存位置：","replacePrefix":"覆盖记忆位置：","nameLong":"名称最多 48 字节","saved":"已保存：","configSaved":"自动设置已保存。","passengerOnly":"自动设置仅适用于副驾驶座椅。","configUnknown":"收到状态前无法修改自动设置。","stopUnconfirmed":"停止尚未确认，请先点击停止。"},seatLabels=seatText.labels;
-let seatHold=null,seatMoveFlight=false,seatSession=Date.now()%0x7fffffff,
-    seatEpoch=0,seatActing=false,seatConfigSaving=false,seatStops=0,seatStopUnconfirmed=false;
-// 将本地长按、请求在途、停止未确认与设备移动模式合并，作为新动作互斥条件。
-function seatMoving(){return !!seatHold||seatActing||seatStops>0||seatStopUnconfirmed||['manual','occupied','empty'].includes(seatData.mode)||seatData.reason==='stopping'}
-// 启动移动必须同时具备后端支持/可用、无保存、无其他移动和无续发请求在途。
-function seatCanMove(){return seatData.supported===true&&seatData.available===true&&!seatSaving&&!seatConfigSaving&&!seatMoving()&&!seatMoveFlight}
-// 已知原因映射为中文，未知代码保留在括号中帮助诊断。
-function seatReason(reason){return seatText[reason]||seatText.unknown+(reason?' ('+reason+')':'')}
-const seatRequestErrors={'no-slot':'该位置尚未保存。','nvs-write':'设备未能写入座椅记忆。','expired-session':'操作会话已失效，请重新操作。','slot/name':'记忆槽位或名称无效。',name:'名称含无效字符。'};
-function renderSeat(data){
-  // 统一绘制位置、占位/安全带、保存槽和动作结果；按当前可用性更新移动/回位/配置按钮。
-  seatData=data;
-  $('seatStatus').textContent=data.fresh?seatText.live:seatText.stale;
-  $('seatAvailability').textContent=seatSaving?seatText.saving:seatStopUnconfirmed?seatText.stopUnconfirmed:seatStops?seatText.stopping:seatReason(data.reason||(data.available===true?'ready':'unknown'));
-  $('seatMode').textContent=seatText[data.mode]||'—';
-  $('seatResult').textContent=seatText[data.result]||'—';
-  $('seatTx').textContent=(data.txOk??'—')+' / '+(data.txFail??'—');
-  $('seatBelt').textContent=[data.occupied==null?'—':data.occupied?seatText.beltOccupied:seatText.beltEmpty,data.buckled==null?'—':data.buckled?seatText.belted:seatText.unbelted].join(' · ');
-  const body=$('seatValues');body.replaceChildren();
-  [data.pos,data.occ,data.unocc].forEach((a,i)=>{
-    const row=body.insertRow();row.insertCell().textContent=i?seatLabels[i-1]:seatText.current;
-    for(const k of ['track','back','lift','tilt']){
-      const cell=row.insertCell();cell.textContent=a?a[k]:'—';
-      if(i&&a&&data.pos){const diff=a[k]-data.pos[k];cell.appendChild(document.createElement('small')).textContent='Δ '+(diff>0?'+':'')+diff}
-    }
-    if(i)$('seatName'+(i-1)).textContent=a?a.name:seatText.unsaved;
-  });
-  for(const b of document.querySelectorAll('#panelSeat [data-save]'))b.disabled=!data.fresh||seatSaving||seatMoving();
-  for(const b of document.querySelectorAll('#panelSeat [data-move]')){
-    // Keep the held button enabled so pointer capture survives status polling.
-    b.disabled=seatHold?.button===b?false:!seatCanMove();
-    b.setAttribute('aria-pressed',String(seatHold?.button===b));
-  }
-  for(const b of document.querySelectorAll('#panelSeat [data-recall]'))b.disabled=data.fresh!==true||!data[b.dataset.recall]||!seatCanMove();
-  const configKnown=typeof data.autoEnabled==='boolean'&&typeof data.returnUnoccupied==='boolean';
-  $('seatAuto').checked=data.autoEnabled===true;$('seatReturn').checked=data.returnUnoccupied===true;
-  $('seatAuto').disabled=$('seatReturn').disabled=seatSide!=='R'||!configKnown||data.supported!==true||seatConfigSaving;
-  $('seatConfigHint').textContent=seatSide!=='R'?seatText.passengerOnly:!configKnown?seatText.configUnknown:seatText.passengerOnly;
-}
-// 运动中能力被撤销时先结束长按；busy 可能来自当前动作本身，不因此误停。
-function applySeatStatus(d){
-  if(seatHold&&(d.supported!==true||d.available!==true)&&d.reason!=='busy')endSeatHold();
-  renderSeat(d);
-}
-async function fetchSeat(){
-  // 读取绑定发起时的 side 与序号，切换座椅或开始新动作后到达的旧结果直接丢弃。
-  if(seatSaving)return;
-  const seq=++seatRequest,side=seatSide;
-  try{const d=await jget('/api/seat/stats?side='+side);if(seq===seatRequest&&side===seatSide){
-    applySeatStatus(d);
-  }}catch(e){if(seq===seatRequest&&side===seatSide){endSeatHold();renderSeat({});$('seatStatus').textContent=seatText.readFailed;$('seatAvailability').textContent=seatText.connection}}
-}
-async function seatPost(url){
-  // 座椅操作有独立三秒请求期限，同时检查 HTTP 和响应内业务失败字段。
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3000);
-  try{
-    const response=await fetch(url,{method:'POST',signal:controller.signal});
-    let body={};try{body=await response.json()}catch(e){}
-    if(!response.ok||body.ok===false||body.success===false||body.error){
-      const code=body.error||(body.reason!=='ready'&&body.reason);
-      const error=Error(code?(seatRequestErrors[code]||seatReason(code)):('HTTP '+response.status));
-      error.code=code;throw error;
-    }
-    return body;
-  }finally{clearTimeout(timer)}
-}
-// 请求超时统一解释为通信不可用；其他失败保留后端或浏览器的具体消息。
-function seatError(error){return error?.name==='AbortError'?seatText.connection:error?.message||seatText.connection}
-// 只续发仍为当前对象的长按，且同一时刻最多一个移动请求在途。
-async function seatMove(hold){
-  if(seatHold!==hold||seatMoveFlight)return;
-  seatMoveFlight=true;
-  try{
-    await seatPost('/api/seat/action?side='+hold.side+'&action=move&direction='+hold.direction+'&session='+hold.session);
-    if(seatHold===hold)$('seatNotice').textContent=seatText.moveSent;
-  }catch(e){if(seatHold===hold){endSeatHold();$('seatNotice').textContent=seatText.failed+seatError(e)}}
-  finally{seatMoveFlight=false;renderSeat(seatData)}
-}
-// 动作会话号在无符号 32 位范围内递增，回绕后避开零值。
-function nextSeatSession(){return seatSession=seatSession>=0xffffffff?1:seatSession+1}
-function startSeatHold(button,pointerId){
-  // 指针捕获保证移出按钮后仍收到释放；捕获失败直接撤销长按，不启动续发定时器。
-  if(!seatCanMove()||button.disabled)return;
-  const hold={button,pointerId,side:seatSide,direction:button.dataset.move,session:nextSeatSession()};
-  ++seatEpoch;++seatRequest;seatHold=hold;
-  if(pointerId!=null){try{button.setPointerCapture(pointerId)}catch(e){seatHold=null;return}}
-  hold.timer=setInterval(()=>seatMove(hold),400);
-  seatMove(hold);renderSeat(seatData);
-}
-// 撤销续发定时器及指针捕获后发送本次会话停止；重复释放事件看到空 hold 时直接返回。
-function endSeatHold(){
-  const hold=seatHold;if(!hold)return;
-  seatHold=null;clearInterval(hold.timer);
-  if(hold.pointerId!=null){try{hold.button.releasePointerCapture(hold.pointerId)}catch(e){}}
-  return stopSeat(false,hold);
-}
-async function stopSeat(emergency=true,hold=null){
-  // 普通松开只停止本 session；紧急停止可取消截至该 session 的动作，epoch 隔离迟到完成回调。
-  if(emergency&&seatHold){hold=seatHold;seatHold=null;clearInterval(hold.timer);if(hold.pointerId!=null){try{hold.button.releasePointerCapture(hold.pointerId)}catch(e){}}}
-  const side=hold?.side||seatSide,epoch=++seatEpoch;++seatRequest;
-  const cancelRecall=seatActing;seatActing=false;seatStops++;seatStopUnconfirmed=true;renderSeat(seatData);
-  try{
-    await seatPost('/api/seat/action?side='+side+'&action=stop'+(hold?(emergency?'&cancelThrough=':'&session=')+hold.session:cancelRecall?'&cancelThrough='+seatSession:''));
-    if(epoch===seatEpoch&&side===seatSide){seatStopUnconfirmed=false;$('seatNotice').textContent=seatText.stopSent}
-  }catch(e){if(epoch===seatEpoch&&side===seatSide)$('seatNotice').textContent=seatText.stopFailed+seatError(e)}
-  finally{seatStops--;if(side===seatSide){renderSeat(seatData);fetchSeat()}}
-}
-// 失焦/隐藏/切页先使旧响应失效；有长按则结束，有回位或设备移动模式则请求紧急停止。
-function leaveSeatPanel(){
-  ++seatEpoch;++seatRequest;
-  if(seatHold)endSeatHold();else if(seatActing||['manual','occupied','empty'].includes(seatData.mode))stopSeat();
-}
-for(const b of document.querySelectorAll('#panelSeat [data-move]')){
-  b.onpointerdown=e=>{if(e.button!==0||e.isPrimary===false)return;e.preventDefault();startSeatHold(b,e.pointerId)};
-  const release=e=>{if(seatHold?.button===b&&(e.pointerId==null||seatHold.pointerId===e.pointerId))endSeatHold()};
-  b.onpointerup=b.onpointercancel=b.onlostpointercapture=release;
-  b.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();startSeatHold(b,null)}};
-  b.onkeyup=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();release(e)}};
-  b.onblur=()=>{if(seatHold?.button===b)endSeatHold()};
-  b.oncontextmenu=e=>e.preventDefault();
-}
-window.addEventListener('blur',leaveSeatPanel);
-window.addEventListener('pagehide',leaveSeatPanel);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveSeatPanel()});
-$('seatStop').onclick=()=>stopSeat();
-for(const b of document.querySelectorAll('#panelSeat [data-side]'))b.onclick=()=>{
-  if(seatSaving||seatConfigSaving||b.dataset.side===seatSide)return;
-  leaveSeatPanel();seatSide=b.dataset.side;seatStopUnconfirmed=false;syncLive();
-  for(const tab of b.parentNode.children)tab.setAttribute('aria-pressed',tab===b);
-  $('seatNotice').textContent='';renderSeat({});fetchSeat();
-};
-for(const b of document.querySelectorAll('#panelSeat [data-recall]'))b.onclick=async()=>{
-  if(b.disabled||seatData.fresh!==true||!seatCanMove()||!seatData[b.dataset.recall])return;
-  const side=seatSide,epoch=++seatEpoch;++seatRequest;seatActing=true;renderSeat(seatData);
-  try{await seatPost('/api/seat/action?side='+side+'&action=recall&slot='+b.dataset.recall+'&session='+nextSeatSession());if(epoch===seatEpoch&&side===seatSide)$('seatNotice').textContent=seatText.recallSent}
-  catch(e){if(epoch===seatEpoch&&side===seatSide)$('seatNotice').textContent=e.code==='already-there'?seatText['already-there']:seatText.failed+seatError(e)}
-  finally{if(epoch===seatEpoch&&side===seatSide){await fetchSeat();if(epoch===seatEpoch&&side===seatSide){seatActing=false;renderSeat(seatData)}}}
-};
-for(const b of document.querySelectorAll('#panelSeat [data-save]'))b.onclick=async()=>{
-  if(b.disabled||!seatData.fresh||seatSaving||seatMoving())return;
-  const slot=b.dataset.save,old=seatData[slot],label=seatLabels[slot==='occ'?0:1];
-  const name=(await editText((old?seatText.replacePrefix:seatText.savePrefix)+label,old?old.name:label))?.trim();
-  if(!name)return;
-  if(new TextEncoder().encode(name).length>48){$('seatNotice').textContent=seatText.nameLong;return}
-  const side=seatSide,epoch=++seatEpoch;++seatRequest;seatSaving=true;renderSeat(seatData);
-  try{await seatPost('/api/seat/save?side='+side+'&slot='+slot+'&name='+encodeURIComponent(name));if(epoch===seatEpoch&&side===seatSide)$('seatNotice').textContent=seatText.saved+name}
-  catch(e){if(epoch===seatEpoch&&side===seatSide)$('seatNotice').textContent=seatText.failed+seatError(e)}
-  finally{seatSaving=false;fetchSeat()}
-};
-async function saveSeatConfig(){
-  // 自动有人/无人回位仅写副驾驶设置；保存期间禁止配置重入，完成后读取设备真实值。
-  if(seatSide!=='R'||seatConfigSaving||$('seatAuto').disabled){renderSeat(seatData);return}
-  const enabled=$('seatAuto').checked,returnUnoccupied=$('seatReturn').checked,side=seatSide,epoch=seatEpoch;
-  seatConfigSaving=true;++seatRequest;renderSeat(seatData);
-  try{await seatPost('/api/seat/config?enabled='+(enabled?1:0)+'&returnUnoccupied='+(returnUnoccupied?1:0));if(side===seatSide&&epoch===seatEpoch)$('seatNotice').textContent=seatText.configSaved}
-  catch(e){if(side===seatSide&&epoch===seatEpoch)$('seatNotice').textContent=seatText.failed+seatError(e)}
-  finally{seatConfigSaving=false;fetchSeat()}
-}
-$('seatAuto').onchange=$('seatReturn').onchange=saveSeatConfig;
-$('panelSeat').ontoggle = () => {
-  if ($('panelSeat').open) fetchSeat();
-  else leaveSeatPanel();
-  syncLive();
-};
 // 门控区分等待真实模板、发送入队与车辆实际反馈；错误原因和模板代次原样归入诊断，不自动重试开门。
 const doorTargets=document.querySelectorAll('#panelDoorControl [data-part]');
 const doorReasons={"gear-stale":"未收到有效挡位，请等待车辆唤醒","usb-held":"USB 暂停发送","speed-stale":"未收到有效车速","not-parked":"请先挂入 P 挡","speed":"车速不为零","summon":"车辆正在召唤","busy":"系统忙，请稍后重试","can":"CAN 暂不可发送","frame":"车身控制帧不可用","door":"车门已开或状态未知","trunk":"后备箱状态变化或操作过快","tx":"CAN 发送失败","invalid-part":"无效的门控目标","invalid-state":"无效的后备箱状态","barrier-unavailable":"CAN 安全屏障不可用","barrier-busy":"CAN 安全屏障正忙","administrative-hold":"CAN 已被管理操作暂停","usb-passive":"USB 被动模式禁止发送","controller-not-ready":"CAN 控制器尚未就绪","admission-closed":"CAN 发送准入已关闭","epoch-unavailable":"CAN 运行代次不可用","maintenance":"CAN 正在维护","can-off":"CAN 总开关已关闭","cooldown":"门控请求仍在冷却","door-unknown":"车门状态未知","door-open":"车门已经打开","template-missing":"尚未收到车身控制模板","template-stale":"车身控制模板已过期","template-epoch":"车身控制模板来自旧 CAN 运行代次","template-conflict":"车身控制模板已有活动命令","trunk-unknown":"后备箱状态未知","trunk-changed":"后备箱状态已变化","trunk-cooldown":"后备箱仍在冷却","tx-error":"CAN 发送入队失败","queued":"仅已入队，等待车辆响应","waiting-frame":"已接受，等待下一条真实 0x1F9 帧（尚未入队）","waiting-frunk-frame":"已接受，等待下一条真实 0x273 前备箱帧（尚未入队）","waiting-trunk-frame":"已接受，等待下一条真实 0x3B3 后备箱帧（尚未入队）","waiting-glovebox-frame":"已接受，等待下一条真实 0x3B3 手套箱帧（尚未入队）","pending-busy":"已有请求等待处理","frame-timeout":"等待车身帧超时；未自动重试","epoch-changed":"CAN 运行代次改变，请求已取消；未自动重试","tx-lock-timeout":"发送锁等待超时；未自动重试","expired":"请求已过期；未自动重试","cancelled":"请求已取消；未自动重试","ready":"可请求"};
@@ -6031,7 +5801,6 @@ function renderThermal(s){
         if (!liveFresh(S.page)) {
           if ($('panelDoorControl').open) refreshDoors();
         }
-        if ($('panelSeat').open && (seatMoving() || !liveFresh(S.page))) fetchSeat();
       }
     }, DATA_REFRESH_MS));
     S.timers.push(setInterval(() => {
@@ -6217,8 +5986,7 @@ function renderThermal(s){
         args.push(...new URLSearchParams(options.body));
       }
       const send = () => bridge.postMessage({action: 'post', path: route, arguments: args});
-      // Motion must keep receiving pointer-up/cancel and explicit stop input.
-      const {status, body} = await (route === '/api/seat/action' ? send() : withOperationLoading(send));
+      const {status, body} = await withOperationLoading(send);
       if (status === 429) throw new Error('上一项操作尚未完成');
       if (status >= 500 && !body) throw new Error('结果未确认，请先刷新设备状态');
       return new Response(status === 204 ? null : body, {status});
@@ -6226,7 +5994,7 @@ function renderThermal(s){
     let read = inflight.get(path);
     if (!read) {
       // Exports, setup and control confirmations must survive tab switches.
-      const keep = route.endsWith('.csv') || ['/api/profile/status','/api/seat/stats','/api/doors/status'].includes(route);
+      const keep = route.endsWith('.csv') || ['/api/profile/status','/api/doors/status'].includes(route);
       const page = keep ? null : S.page;
       const request = bridge.postMessage({action: 'get', path: route, arguments: args, page});
       read = {page, request:request.finally(() => {
