@@ -850,6 +850,10 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   window.__t2PreviewSetAp=next=>{nativeSetAp(next);summon.apActive=apActive;};
   const savedKey='p4canDemoSimulationSettings';
   let saved={};try{saved=JSON.parse(localStorage.getItem(savedKey)||'{}')}catch(e){}
+  const moduleKey='p4canModuleEnabled';
+  let moduleEnabled=localStorage.getItem(moduleKey)!=='0';
+  window.__p4PreviewModuleEnabled=()=>moduleEnabled;
+  const moduleBlocked=()=>new Response(JSON.stringify({ok:false,error:'tx-unavailable'}),{status:409,headers:{'Content-Type':'application/json'}});
   const can331Key='p4canEditionCan331Config';
   let storedCan331={};try{storedCan331=JSON.parse(localStorage.getItem(can331Key)||'{}')||{};}catch(_){}
   let can331={bootReplay:typeof storedCan331.bootReplay==='boolean'?storedCan331.bootReplay:true,retryEnhance:typeof storedCan331.retryEnhance==='boolean'?storedCan331.retryEnhance:true};
@@ -934,9 +938,11 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       thPtInletC:flowing?46+wave*2:25,thBatInletC:flowing?38+wave:25,thFlowPtLpm:flowing?9.5+wave*.5:0,thFlowBatLpm:flowing?8.5+wave*.6:0,
       thDcdcC:42+wave,thChargerC:36+wave,thInvFrontC:power?58+wave*2:30,thInvRearC:power?56+wave*2:29,thApC:47+wave,thInfoC:43+wave,
       srcRaw:'AB 50 C8 13 FF 03 8E 14',lastTxRaw:heating?'AB 50 C8 13 FF 03 8E 14':'',maxTxGapMs:104,replyTx:32,carConflict:32,replyLatMaxMs:4,heatDrops:0,heatDropsNearCar:0,replyBreaker:false});
-    if(heating)preheat.txOk=1200+Math.floor(seconds*10);
+    if(heating&&moduleEnabled)preheat.txOk+=Math.floor((Date.now()-preheatCounterAt)/100);
+    preheatCounterAt=Date.now();
     return preheat;
   }
+  let preheatCounterAt=thermalDemoStart;
 
   function saveSimulation(){try{const next={...saved,smartshift,chinaRestore:serviceSettings.chinaRestore,replayEnabled,bluetoothEnabled:bluetooth.enabled};localStorage.setItem(savedKey,JSON.stringify(next));saved=next;}catch(e){}}
   for(let n=1;n<=3;n++)Object.assign(homeFast.cantraffic,{['can'+n+'State']:1,['can'+n+'Ready']:true,['can'+n+'TrafficSeen']:true,['can'+n+'TrafficOnline']:true,['can'+n+'TrafficAgeMs']:n*8});
@@ -962,6 +968,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       let result;
       if(elapsed>=1000)result={...pending,pending:false,sent:false,reason:"frame-timeout",completedAtMs:now};
       else if((pending.part===6?window.previewGloveboxFrames:window.previewDoorFrames)&&elapsed>=120&&now>=doorNextFrameAt[doorSlot(pending.part)]){
+        if(!moduleEnabled){doorPendingRequests[group]=null;doorLast={...pending,pending:false,sent:false,reason:'tx-error',txError:259,completedAtMs:now};continue;}
         const cooldown=editionPreview&&pending.part===5?5000:900;
         if(editionPreview)doorWaitUntilByPart[pending.part]=now+cooldown;else doorWaitUntil=now+cooldown;
         doorNextFrameAt[doorSlot(pending.part)]=now+120;
@@ -1000,6 +1007,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     if(!diagnostic.accepted)return new Response(JSON.stringify({error:reason,...diagnostic}),{status:reason==="invalid-part"?400:409,headers:{"Content-Type":"application/json"}});
     doorLast=diagnostic;
     if(doorLast.pending){doorPendingRequests[doorGroup(part)]=doorLast;return new Response(JSON.stringify(doorLast),{status:202,headers:{"Content-Type":"application/json"}});}
+    if(!moduleEnabled){Object.assign(doorLast,{accepted:false,sent:false,reason:'tx-error',txError:259,completedAtMs:Date.now()});return new Response(JSON.stringify({...doorLast,error:'tx-error'}),{status:409});}
     doorWaitUntil=Date.now()+900;if(part===5)doorTrunk=doorTrunk===1?2:1;
     doorLast.completedAtMs=Date.now();return send(doorLast);
   };
@@ -1011,6 +1019,22 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     window.__t2DemoRequests.push({path:routePath,query:u.search,method:init.method||'GET'});
     if(window.__t2DemoRequests.length>250)window.__t2DemoRequests.shift();
     const path=routePath,params=u.searchParams;
+    if(path==='/api/module-control'){
+      const error=(error,status)=>new Response(JSON.stringify({ok:false,error,enabled:moduleEnabled}),{status,headers:{'Content-Type':'application/json'}});
+      const method=init.method||'GET';
+      if(!['GET','POST'].includes(method))return error('method-not-allowed',405);
+      if(method==='POST'){
+        const fields=[...params];
+        if(fields.length!==1||fields[0][0]!=='enabled'||!['0','1'].includes(fields[0][1]))return error('enabled must be 0 or 1',400);
+        const next=fields[0][1]==='1';
+        try{localStorage.setItem(moduleKey,next?'1':'0');}catch(_){return error('module control persistence failed',500);}
+        simulatedPreheat();
+        moduleEnabled=next;
+        settleDoorRequest();
+        window.dispatchEvent?.(new Event('p4-preview-module-change'));
+      }
+      return send({ok:true,enabled:moduleEnabled});
+    }
     if(path==='/api/can331/config'){
       const error=(error,status)=>new Response(JSON.stringify({ok:false,error}),{status,headers:{'Content-Type':'application/json'}});
       if(!editionPreview)return error('not-found',404);
@@ -1038,6 +1062,12 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       if(init.method!=='POST'||!['0','1'].includes(params.get(key)))return new Response(JSON.stringify({ok:false,error:'invalid-request'}),{status:400});
       const on=params.get(key)==='1';
       if(!(mirror?bodyControls.mirrorSupported&&bodyControls.mirrorAllowed&&!bodyControls.mirrorPending&&bodyControls.mirrorPosition===(on?'unfolded':'folded'):bodyControls.domeSupported&&(bodyControls.domeAllowed||(!on&&bodyControls.domeDisableAllowed))))return new Response(JSON.stringify({ok:false,error:bodyControls.reason}),{status:409});
+      if(!moduleEnabled){
+        if(!mirror)bodyControls.domeEnabled=on;
+        Object.assign(bodyControls,{lastSent:false,reason:!mirror&&!on?'stock':'tx-failed'});
+        if(mirror||on)bodyControls.txFail++;
+        return send(bodyControls);
+      }
       if(mirror)bodyControls.mirrorPosition=on?'folded':'unfolded';else bodyControls.domeEnabled=on;
       bodyControls.lastSent=true;bodyControls.reason='queued';bodyControls.txOk++;return send(bodyControls);
     }
@@ -1046,6 +1076,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       const key=params.get('feature'),f=chassisControls.features[key],value=Number(params.get('value'));
       if(init.method!=='POST'||!f||!params.has('value')||!(key==='terrain'?[0,1,2]:[0,1]).includes(value))return new Response(JSON.stringify({ok:false,error:'invalid-request'}),{status:400});
       if(!f.supported||!(f.allowed||(value===0&&f.releaseAllowed)))return new Response(JSON.stringify({ok:false,error:f.reason}),{status:409});
+      if(!moduleEnabled){f.requested=key==='terrain'?value:!!value;Object.assign(chassisControls,{accepted:true,sent:false,pending:false,lastReason:value===0&&key!=='terrain'?'released':'tx-error',txFail:chassisControls.txFail+Number(value!==0||key==='terrain'),requestId:chassisControls.requestId+1});return new Response(JSON.stringify(chassisControls),{status:202});}
       if(value&&key!=='terrain')chassisControls.features[key==='frontMotor'?'rearMotor':'frontMotor'].requested=false;
       f.requested=key==='terrain'?value:!!value;Object.assign(chassisControls,{accepted:true,sent:true,lastReason:'queued',txOk:chassisControls.txOk+1,requestId:chassisControls.requestId+1});return send(chassisControls);
     }
@@ -1089,21 +1120,29 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       return send({rows:[{time:'00:00:01.600',timeMs:1600,bus:'CAN 2',source:'TX',txStatus:'blocked',
         txReason:'admission-closed',id:0x331,mux:null,dlc:0,data:''}]});
     if(editionPreview&&path==='/api/eap-norestart/stats'){
-      const bootAgeMs=Number(query.get('previewBootAgeMs')||0),bootScenario=query.get('previewBoot331');
+      // Explicit diagnostic fixtures; offline previews do not observe real CAN traffic.
+      const bootAgeMs=Number(query.get('previewBootAgeMs')||0),bootScenario=query.get('previewBoot331')||'waiting';
+      const waiting=['waiting','sleep'].includes(bootScenario);
       const timedOut=bootScenario==='limit'||bootAgeMs>=10000;
-      const pending=can331.bootReplay&&bootScenario==='pending'&&!timedOut;
-      const bootRan=can331.bootReplay,ended=bootRan&&!pending,stockSeen=ended&&!timedOut;
+      const bootRan=can331.bootReplay&&!waiting;
+      const pending=bootRan&&['pending','wake'].includes(bootScenario)&&!timedOut;
+      const ended=bootRan&&!pending,stockSeen=ended&&bootScenario==='stock'&&!timedOut;
+      const endReason=!ended?0:timedOut?2:bootScenario==='quiet'?4:bootScenario==='interrupted'?5:1;
+      const cycle=bootRan?(bootScenario==='wake'?2:1):0;
       const bootTailPeriodMs=50;
       return send({...can331,prereq:features.banned&&features.tlsscRestore,
-        cacheValid:true,cacheHex:'1B0000000000',stockRx:stockSeen?20:0,
+        cacheValid:true,cacheHex:'120000000000',stockRx:stockSeen?20:0,
         bootFirstStockSeen:stockSeen,bootFirstStockMs:stockSeen?1200:0,
-        bootEnded:ended,bootEndMs:ended?(timedOut?10000:1700):0,
-        bootEndReason:ended?(timedOut?2:1):0,bootEndOk:ended?32:0,
+        bootEnded:ended,bootEndMs:ended?(timedOut?10000:bootScenario==='quiet'?1500:1300):0,
+        bootEndReason:endReason,bootEndOk:ended?32:0,
         bootEndFail:ended?1:0,bootEndAttempts:ended?33:0,
         blocked331:Array.from({length:13},(_,i)=>query.get('preview331Blocked')==='1'&&[5,6,12].includes(i)?[i+1,1600]:[0,0]),
         bootOk:bootRan?32:0,bootFail:bootRan?1:0,bootAttempts:bootRan?33:0,
         bootTailActive:pending,bootAttemptLimit:0,bootWindowLimitMs:10000,
-        bootTailPeriodMs,bootTailRateHz:1000/bootTailPeriodMs,bootPrimeDone:bootRan});
+        bootTailPeriodMs,bootTailRateHz:1000/bootTailPeriodMs,bootPrimeDone:bootRan,
+        bootCycle:cycle,bootArmReason:cycle===2?2:cycle===1?1:0,
+        bootWaiting:can331.bootReplay&&bootScenario==='waiting',bootAsleep:bootScenario==='sleep',
+        bootSleepQuietMs:10000,bootBusQuietEndMs:1500});
     }
     if(path==='/api/service-mode/replay/log'||path==='/api/eap-nr/stats')return send(replayLog());
     if(path==='/api/service-mode/replay'){
@@ -1121,6 +1160,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       return send({ok:true,allowed,enabled,supported:model!==1,ready:enabled&&model!==1,txOk:0,txFail:0});
     }
     if(path.startsWith('/api/service-mode/')){
+      if(path.endsWith('/enter')&&!moduleEnabled)return moduleBlocked();
       if(path.endsWith('/restore')&&init.method==='POST'){
         serviceSettings.chinaRestore=params.get('enabled')==='1';
         if(!serviceSettings.chinaRestore){localStorage.setItem('p4DemoEapOnly','0');localStorage.setItem('previewSummonRange','0');simulateReplaySwitch(false);}
@@ -1230,7 +1270,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       return send({ok:true,prepared:false,bluetoothPaused:false});
     }
     if(path==='/api/ota/status')return send({ok:false,inProgress:false,attempt:0,bluetoothPaused:!!bluetooth.pausedForOta});
-    if(path==='/api/sys'||path==='/api/system/stats')return send({fwVersion:'v3.29.3 (simulation)',uptime:125000,freeHeap:180000});
+    if(path==='/api/sys'||path==='/api/system/stats')return send({moduleEnabled,fwVersion:'v3.29.3 (simulation)',uptime:125000,freeHeap:180000});
     if(/\.(csv|txt|bin)$/.test(path))return new Response(path.endsWith('.csv')?'timestamp,bus,id,data\n0,DEMO,0x339,0000000000000000\n':'Offline demo — no vehicle data',{status:200});
 
     if(routePath==='/api/profile/status')return send(profile);
@@ -1290,8 +1330,8 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       if(groups==='home-fast')return send({fast:homeFast,...(edition?{vehicle:editionVehicle()}:{}),...(u.searchParams.has('slow')?{slow:homeSlow}:{})});
       if(groups==='home-slow')return send(homeSlow);
       if(groups==='lab-lite')return send({r79,alc:{alcValid:true,alcRaw:apActive?8:0,alcAgeMs:10,lane239Valid:true,lane239AgeMs:14,leftLaneExists:1,leftLineUsageRaw:2,leftForkRaw:0,rightLaneExists:1,rightLineUsageRaw:2,rightForkRaw:0},dmsNag:driverMonitoring});
-      if(groups==='settings-lite')return send({system:{fwVersion:'v3.29.3 (simulation)'},summon:{sessionActive:false},lab3f8:{alcMode:0},r79});
-      if(groups==='system')return send({system:{fwVersion:'v3.29.3 (simulation)'}});
+      if(groups==='settings-lite')return send({system:{moduleEnabled,fwVersion:'v3.29.3 (simulation)'},summon:{sessionActive:false},lab3f8:{alcMode:0},r79});
+      if(groups==='system')return send({system:{moduleEnabled,fwVersion:'v3.29.3 (simulation)'}});
       return send({});
     }
     return send({ok:true});
@@ -1303,6 +1343,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
 (() => {
   const localStorage=window.previewStorage;
   const demoFetch = window.fetch;
+  const moduleEnabled=()=>window.__p4PreviewModuleEnabled();
   let previewPassword='12345678';
   let lastBatteryPoll=-Infinity,brickMux=0;
   const bricks=[];
@@ -1328,7 +1369,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     // Closing doors releases only the simulated automatic request.
     const renderHazards = () => {
       const enabled = document.getElementById('doorHazardEnabled').checked;
-      const automaticHazards = enabled && boxes.some(box => box.checked && (opened & Number(box.value)));
+      const automaticHazards = moduleEnabled() && enabled && boxes.some(box => box.checked && (opened & Number(box.value)));
       hazardStatus.textContent = manualHazards
         ? (zh ? '模拟双闪开启（手动）' : 'Simulated hazards on (manual)')
         : automaticHazards
@@ -1341,6 +1382,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       renderHazards();
     };
     document.getElementById('doorHazardRow').addEventListener('change', renderHazards);
+    window.addEventListener?.('p4-preview-module-change',renderHazards);
     for(const box of boxes){
       const button=document.createElement('button');
       button.type='button';
@@ -1458,6 +1500,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     previewStrobe=false;
   }
   function runPreviewStrobeAction(action) {
+    if(!moduleEnabled())return;
     const continuous=['high_beam_strobe_toggle','high_beam_strobe'].includes(action);
     const count=action==='high_beam_triple'?3:Number(/^high_beam_flash_(1|2|5|10|999)$/.exec(action)?.[1]||0);
     if (!continuous && !count) return;
@@ -1481,10 +1524,16 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   // Explicit simulated stock-frame input: no timer, CAN transmission or TX acknowledgement.
   window.previewStrobeFrame = () => {
     if (!editionPreview) return;
-    if (!previewStrobe) return;
+    if (!moduleEnabled() || !previewStrobe) return;
     previewStrobePhase=(previewStrobePhase+1)%2;
   };
   let capture={session:0,running:false,count:0,bus:'A',ids:''}, captureStart=0;
+  window.addEventListener?.('p4-preview-module-change',()=>{
+    if(moduleEnabled())return;
+    previewStrobe=false;previewTriple=false;previewTimedBeamUntil=0;previewBeam=0;previewHorn=0;
+    clearTimeout(hornTimer);
+    fog.frontFog=fog.rearFog=0;
+  });
   window.fetch = async (input, init) => {
     const {pathname, searchParams} = new URL(typeof input === 'string' ? input : input.url, location.href);
     if (editionPreview && pathname === '/api/system/factory-reset') {
@@ -1638,7 +1687,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       case '/api/snapshot': {
         if(editionPreview&&searchParams.get('groups')==='controller')return json(previewController());
         if(editionPreview&&searchParams.get('groups')==='app-settings')
-          return json({fwVersion:'v3.29.3 (simulation)',buildTime:'Dec 23 2026 12:00:00',vin:'LRWTEST00PA123456',uid:'020000123456',
+          return json({system:{moduleEnabled:moduleEnabled()},fwVersion:'v3.29.3 (simulation)',buildTime:'Dec 23 2026 12:00:00',vin:'LRWTEST00PA123456',uid:'020000123456',
             cpuMhz:400,hostedHostVersion:'2.12.13',hostedC6Version:'2.12.13',rtcBootCount:1,
             resetReason:'POWERON',resetReasonCode:1,bootCount:1,brownoutCount:0,bluetooth:true});
         if(editionPreview&&searchParams.get('groups')==='home-realtime')
@@ -1687,28 +1736,33 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       case '/api/horn': {
         const mode=['','horn_toggle','horn_gentle','horn_once'].indexOf(searchParams.get('action'));
         if(mode<2||previewHorn)return json({accepted:false},409);
+        if(!moduleEnabled())return json({accepted:true},202);
         clearTimeout(hornTimer);
         previewHorn=mode;
         if(previewHorn)hornTimer=setTimeout(()=>{previewHorn=0},mode===2?30:80);
         return json({accepted:true});
       }
       case '/api/lighting/fog': {
+        if(!moduleEnabled())return json({accepted:true},202);
         const [side,,kind]=searchParams.get('action').split('_');
         const key=side+'Fog',mode=kind==='pilot'?3:kind==='strobe'?2:1;
         fog[key]=fog[key]===mode?0:mode;
         return json({accepted:true});
       }
-      case '/api/camera/toggle':return json({accepted:true});
+      case '/api/camera/toggle':return json({accepted:true},202);
       case '/api/lighting/high-beam/toggle':
+        if(!moduleEnabled())return json({accepted:true},202);
         previewBeam=previewStrobe?0:previewBeam^1;
         previewStrobe=false;
         return json({accepted:true});
       case '/api/lighting/high-beam/strobe':
         if(editionPreview)return demoFetch(input,init);
+        if(!moduleEnabled())return json({accepted:true},202);
         previewStrobe=!previewStrobe;
         return json({accepted:true});
       case '/api/lighting/high-beam/triple':
         if(editionPreview)return demoFetch(input,init);
+        if(!moduleEnabled())return json({accepted:true},202);
         previewTriple=true;setTimeout(()=>{previewTriple=false},300);
         return json({accepted: true});
       case '/api/system/ext-diag':
@@ -1840,6 +1894,9 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
         }
         return json({...wifi, reconnecting: false});
       case '/api/remote/status': {
+        if(editionPreview&&remote.lockPending&&!moduleEnabled()&&previewLockNow()-remote.lockRequestedMs>=120){
+          cancelPreviewLock('tx-error');remote.lockTxFail++;remote.lockTxError=259;
+        }
         const response=await demoFetch('/api/bluetooth/config');
         const bluetooth=await response.json();
         remote.bluetooth=bluetooth.active===true;
@@ -2144,7 +2201,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       </div>
       <div class="subpanel" id="eapRestorePanel" hidden>
         <div class="row">
-          <div class="lbl">上电补发<span class="hint">从首批 10 帧开始最多补发 10 秒 · 首个原车 0x331 后 500 ms 与 10 秒先到即停止 · 默认开启 · 如果休眠唤醒请关闭</span></div>
+          <div class="lbl">上电补发<span class="hint">冷启动等 CAN B 活跃后补发；静默 10 秒后唤醒再执行同样一轮 · 每轮首批 10 帧、之后每 50 ms，最多 10 秒 · 首个原车 0x331 后 100 ms 或总线静默 1.5 秒提前停止 · 默认开启</span></div>
           <button class="sw" id="can331BootSw" role="switch" aria-label="上电补发" aria-checked="false" disabled></button>
         </div>
         <div class="row">
@@ -2660,6 +2717,10 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   <!-- ===== 视图：设置 ===== -->
   <!-- 外观偏好保存在浏览器；车型、热点、管理密码和引脚由设备 API 持久化，OTA 使用单独上传入口。 -->
   <section class="page" id="p-set">
+    <div class="card" id="moduleControlCard">
+      <div class="row"><div class="lbl">模块总开关<span class="hint" id="moduleControlHint">关闭后拦截全部 CAN 发送；接收和其它功能保持运行，但依赖 CAN 发送的功能无法下发指令。设置立即生效并持久保存。</span></div><button class="sw" role="switch" aria-label="模块总开关" aria-describedby="moduleControlHint moduleControlState" aria-checked="false" id="moduleControlToggle" disabled></button></div>
+      <div class="note" id="moduleControlState" role="status" aria-live="polite">等待设备回读…</div>
+    </div>
     <div class="card">
       <div class="cardHead"><div><h2><i class="ci v" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2M12 19.4v2M2.6 12h2M19.4 12h2M5.1 5.1l1.4 1.4M17.5 17.5l1.4 1.4M18.9 5.1l-1.4 1.4M6.5 17.5l-1.4 1.4"/></svg></i>外观</h2><p class="sub">选择固定外观或跟随系统</p></div><span class="tag" id="themeTag">浅色</span></div>
       <div class="row">
@@ -3423,7 +3484,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     renderTxLog();
   }
 
-  let boot331EndLogged = false;
+  let boot331EndLogged = '';
   let last331Blocked = [];
   function recordBoot331Events(s) {
     // 累计拦截计数取增量生成日志；计数重置时从当前值重新开始，启动任务结束只记录一次。
@@ -3440,12 +3501,15 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
         ' 次 · 最近设备时间 '+row[1]+' ms');
       last331Blocked[i]=row[0];
     });
-    if (s.bootEnded === true && !boot331EndLogged) {
-      boot331EndLogged = true;
-      logTx('任务结束', '0x331 上电补发', '设备上电后 ' + s.bootEndMs + ' ms · ' +
-        (s.bootEndReason === 1 ? '收到首帧后 500 ms 到期' :
+    const endKey = String(s.bootCycle || 0) + ':' + String(s.bootEndMs);
+    if (s.bootEnded === true && boot331EndLogged !== endKey) {
+      boot331EndLogged = endKey;
+      logTx('任务结束', '0x331 上电补发', (s.bootCycle ? '第 ' + s.bootCycle + ' 轮 · ' : '') + '设备上电后 ' + s.bootEndMs + ' ms · ' +
+        (s.bootEndReason === 1 ? '收到首帧后 100 ms 到期' :
           s.bootEndReason === 2 ? '上电补发 10 秒窗口到期' :
-          s.bootEndReason === 3 ? '开关变更，任务已取消' : '上电补发任务已结束') +
+          s.bootEndReason === 3 ? '开关变更，任务已取消' :
+          s.bootEndReason === 4 ? 'CAN B 静默 1.5 秒，任务已停止' :
+          s.bootEndReason === 5 ? '维护、暂停或恢复中断，等待下次真实唤醒' : '上电补发任务已结束') +
         ' · 成功入队 ' + s.bootEndOk + ' 帧 · 失败 ' + s.bootEndFail +
         ' 次 · 总尝试 ' + s.bootEndAttempts + ' 次（入队不代表总线发送完成）');
     }
@@ -5205,6 +5269,49 @@ async function refreshMoreAll() {
   // 之前只按 activeElement 判断，用户切换输入框后 SSID 就被刷回旧值，导致名称永远改不掉。
   let apDirty = false;
 
+  // Module control uses strict boolean readback and rejects reads started before a write.
+  let moduleControlEpoch = 0, moduleControlBusy = false, moduleControlSaved = null;
+  function renderModuleControl(message) {
+    const control = $('moduleControlToggle');
+    const enabled = moduleControlSaved === true;
+    control.disabled = moduleControlBusy || moduleControlSaved === null;
+    control.classList.toggle('on', enabled);
+    control.setAttribute('aria-checked', String(enabled));
+    if (message) txt('moduleControlState', message);
+  }
+  function acceptModuleControl(value, epoch) {
+    if (moduleControlBusy || epoch !== moduleControlEpoch) return;
+    moduleControlSaved = typeof value === 'boolean' ? value : null;
+    renderModuleControl(moduleControlSaved === null ? '无法读取模块状态；请检查连接或升级支持此功能的固件。' : value ? '已开启 · 设置已回读' : '已关闭 · 全部 CAN 发送已拦截');
+  }
+  async function saveModuleControl() {
+    if (moduleControlBusy || moduleControlSaved === null) return;
+    const want = !moduleControlSaved;
+    moduleControlBusy = true;
+    ++moduleControlEpoch;
+    renderModuleControl('正在保存并核对…');
+    let message;
+    try {
+      const result = await jpost('/api/module-control?enabled=' + Number(want));
+      if (result?.ok !== true || typeof result.enabled !== 'boolean' || result.enabled !== want) throw Error('unconfirmed');
+      moduleControlSaved = result.enabled;
+      message = want ? '已开启 · 已保存，立即生效' : '已关闭 · 已保存，全部 CAN 发送已拦截';
+    } catch (_) {
+      moduleControlSaved = null;
+      renderModuleControl('保存失败或结果未确认，正在重新读取…');
+      try {
+        const result = await jget('/api/module-control');
+        if (result?.ok !== true || typeof result.enabled !== 'boolean') throw Error('invalid');
+        moduleControlSaved = result.enabled;
+        message = '保存失败或结果未确认；已回读当前状态：' + (result.enabled ? '开启' : '关闭，全部 CAN 发送已拦截');
+      } catch (_) { message = '保存及回读未确认；开关已禁用，等待重新读取设备状态。'; }
+    } finally {
+      moduleControlBusy = false;
+      ++moduleControlEpoch;
+      renderModuleControl(message);
+    }
+  }
+
   function renderSettings() {
     // 合并系统、车型与 Wi-Fi 三类快照；当前运行值用于概览，dirty 的热点输入保留用户草稿。
     const sys = S.sys || {};
@@ -5259,8 +5366,10 @@ async function refreshMoreAll() {
     // 此处只读取系统基本信息；热点与引脚详细配置分别使用独立加载流程和控件锁。
     if (S.busy.settings) return;
     S.busy.settings = true;
+    const moduleEpoch = moduleControlEpoch;
     try {
       const sys = await safe('/api/snapshot?groups=app-settings');
+      acceptModuleControl(sys?.system?.moduleEnabled, moduleEpoch);
       if (sys) S.sys = sys;
       renderSettings();
       renderAbout();
@@ -5913,6 +6022,7 @@ function pwrConfigComplete(s){
   // 设置事件包括 OTA、热点、管理密码、主题和引脚；OTA 上传进度仅表示传输量，成功以 JSON ok 为准。
   // 管理密码提交前按 UTF-8 字节数校验，完成后清空三个密码框；热点表单通过 apDirty 保留未提交内容。
   function bindSettings() {
+    $('moduleControlToggle').onclick = saveModuleControl;
     bindPinScan();
     bindPowerCard();
     const changeProfile = $('changeProfileBtn');
@@ -7045,7 +7155,7 @@ function pwrConfigComplete(s){
       if (pins && pinScanLatest.state === 'running') renderScan(pins.scan);
     }, DATA_REFRESH_MS));
     S.timers.push(setInterval(() => {
-      if (document.hidden || S.page !== 'p-set' || liveFresh('p-set')) return;
+      if (document.hidden || S.page !== 'p-set') return;
       refreshSettings();
       if (!S.busy.wifiSettings && !apDirty && !$('apCard').open) refreshWifiSettings();
     }, 3000));
