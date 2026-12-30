@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- P4CAN-v1:1798642763:vWpJEe27md86jGvAc5JXZz4sqnn1bs8Di0z5UaRPWuQ/TRoO6yilK6MtMPuec7qVTi+WgrXKwXSZ3Z5S88WgCw== -->
+<!-- P4CAN-v1:1798645911:23QuwyEHkzDhIGQ/W3+hhVEpFy4adrsQCojkA4YUFdlfvasjkQXAhBhHkic2RjSRusZdXVxvjp3hlZxoHJ7QAw== -->
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="web-build" content="1798642763">
-<meta name="web-version" content="2.0.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-T98Vn/0QFy9tKN5iJE88Q4LhE9c0FZc/KFkri74NNYw='; base-uri 'none'; form-action 'none'">
-<meta id="uiVersion" name="ui-version" content="afb04ed5478c4ed5">
+<meta name="web-build" content="1798645911">
+<meta name="web-version" content="2.0.1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-as15MDDTcMPSP8efMYg/7fpPBin2cDJyD08XnMFeECE='; base-uri 'none'; form-action 'none'">
+<meta id="uiVersion" name="ui-version" content="53d25868d0414d83">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2381,7 +2381,7 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
     const reasons=['功能未开启','车型或总线路由不支持','维护模式','权益等级已改变','CAN 代次已改变',
       '非召唤发送准入关闭（队列限流）','驻车 500 ms 限流','定时补发槽位不足',
       '管理或 USB 发送暂停','发送互斥锁忙','CAN 未就绪','恢复后接收新鲜度未齐',
-      '驱动拒绝或队列已满'];
+      '驱动拒绝或队列已满','模块已关闭，未发送；本轮 0x331 后续重试已取消'];
     if(Array.isArray(s.blocked331))s.blocked331.forEach((row,i)=>{
       if(i<2)return; // Do not display disabled-feature or unsupported-route events.
       if(!Array.isArray(row)||!Number.isFinite(row[0]))return;
@@ -2398,7 +2398,8 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
           s.bootEndReason === 2 ? '上电补发 10 秒窗口到期' :
           s.bootEndReason === 3 ? '开关变更，任务已取消' :
           s.bootEndReason === 4 ? 'CAN B 静默 1.5 秒，任务已停止' :
-          s.bootEndReason === 5 ? '维护、暂停或恢复中断，等待下次真实唤醒' : '上电补发任务已结束') +
+          s.bootEndReason === 5 ? '维护、暂停或恢复中断，等待下次真实唤醒' :
+          s.bootEndReason === 6 ? '模块已关闭，未发送；本轮 0x331 后续重试已取消' : '上电补发任务已结束') +
         ' · 成功入队 ' + s.bootEndOk + ' 帧 · 失败 ' + s.bootEndFail +
         ' 次 · 总尝试 ' + s.bootEndAttempts + ' 次（入队不代表总线发送完成）');
     }
@@ -3859,7 +3860,7 @@ async function refreshMoreAll() {
       const row = recent[count - 1 - i];
       const tr = nodes[i];
       const direction = row.source === 'TX'
-        ? (row.txStatus === 'queued' ? 'TX' : row.txStatus === 'blocked' ? 'TX · 拦截：'+row.txReason : row.txStatus === 'rejected' ? 'TX · 入队失败：'+(row.txReason||'enqueue-failed') : 'TX · 入队结果未知') : row.source;
+        ? (row.txReason === 'module-disabled' ? 'TX · 模块已关闭，未发送' : row.txStatus === 'queued' ? 'TX' : row.txStatus === 'blocked' ? 'TX · 拦截：'+row.txReason : row.txStatus === 'rejected' ? 'TX · 入队失败：'+(row.txReason||'enqueue-failed') : 'TX · 入队结果未知') : row.source;
       const values = [row.time || '—', row.bus, direction, '0x' + Number(row.id).toString(16).toUpperCase().padStart(3, '0'), row.mux == null ? '—' : row.mux, row.dlc, row.data];
       values.forEach((value, col) => {
         const td = tr.children[col];

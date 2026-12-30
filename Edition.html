@@ -857,6 +857,11 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   const can331Key='p4canEditionCan331Config';
   let storedCan331={};try{storedCan331=JSON.parse(localStorage.getItem(can331Key)||'{}')||{};}catch(_){}
   let can331={bootReplay:typeof storedCan331.bootReplay==='boolean'?storedCan331.bootReplay:true,retryEnhance:typeof storedCan331.retryEnhance==='boolean'?storedCan331.retryEnhance:true};
+  // Only explicit active 331 fixtures attempt TX; an idle/off module does not invent a cancellation.
+  let boot331ModuleCancelled=false,boot331HadActivity=moduleEnabled;
+  const boot331FixtureActive=()=>editionPreview&&can331.bootReplay&&['pending','wake'].includes(query.get('previewBoot331'))&&Number(query.get('previewBootAgeMs')||0)<10000;
+  const observe331ModuleGate=()=>{if(!moduleEnabled&&boot331FixtureActive())boot331ModuleCancelled=true;};
+  observe331ModuleGate();
   const bluetooth={ok:true,enabled:editionPreview||saved.bluetoothEnabled!==false,active:editionPreview||saved.bluetoothEnabled!==false,pending:false};
   if(editionPreview){
     const updateWifiMode=bluetoothOnly=>Object.assign(wifi,{wifiMode:bluetoothOnly?'bluetooth-only':'ap',bluetoothOnlySaved:bluetoothOnly,wifiEnabled:!bluetoothOnly,wifiFallbackReason:'',wifiApError:''});
@@ -885,22 +890,30 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   const replayHold=replayScenario==='hold',replayFail=replayScenario==='fail',replayDrive=replayScenario==='drive',replayGear=replayScenario==='gear';
   const replayBlocked=replayHold?6:replayDrive?4:replayGear?5:replayFail?9:0;
   let replayWindows=0,replayArmReason='none',replayEndReason='',replayArmMs=0;
+  let replayModuleCancelled=false,replayHadActivity=moduleEnabled;
+  function observeReplayModuleGate(){
+    if(moduleEnabled&&!replayModuleCancelled)replayHadActivity=true;
+    if(!moduleEnabled&&replayEnabled&&replayTopologySupported&&serviceSettings.eap.cacheValid&&!replayModuleCancelled){
+      replayModuleCancelled=true;replayEvent(11,0x7A01);
+    }
+  }
   function simulateReplaySwitch(enabled){
     if(replayEnabled===enabled)return;
     replayEnabled=enabled;replayEvent(19,Number(enabled));
-    if(enabled&&replayTopologySupported&&serviceSettings.eap.cacheValid){replayArmReason='user';replayArmMs=Date.now()-replayStart;replayEndReason='';replayEvent(8,4,++replayWindows);if(replayBlocked)replayEvent(11,replayBlocked,0,0);}
+    if(enabled&&replayTopologySupported&&serviceSettings.eap.cacheValid){replayArmReason='user';replayArmMs=Date.now()-replayStart;replayEndReason='';replayEvent(8,4,++replayWindows);if(replayBlocked)replayEvent(11,replayBlocked,0,0);observeReplayModuleGate();}
     else if(!enabled&&replayWindows&&!replayEndReason){replayEndReason='disabled';replayEvent(9,4,0,0);}
   }
   replayEvent(1,1,1,Number(serviceSettings.eap.cacheValid));
   replayEvent(2,Number(serviceSettings.eap.cacheValid),serviceSettings.eap.cacheLen,Number(serviceSettings.eap.persisted));
   replayEvent(5);
   if(replayEnabled&&replayTopologySupported&&serviceSettings.eap.cacheValid){replayArmReason='poweron';replayEvent(8,1,++replayWindows);if(replayBlocked)replayEvent(11,replayBlocked,0,0);}
+  observeReplayModuleGate();
   function replaySettings(){const allowed=serviceSettings.chinaRestore;return {ok:true,enabled:replayEnabled&&allowed,allowed};}
   function replayLog(){
     const e=serviceSettings.eap,s=replaySettings(),nowMs=Date.now()-replayStart,prereq=s.allowed&&replayTopologySupported,windowActive=s.enabled&&prereq&&e.cacheValid;
-    const priorityHold=windowActive&&nowMs-replayArmMs<5000;
+    const priorityHold=windowActive&&!replayModuleCancelled&&nowMs-replayArmMs<5000;
     const state=!s.enabled?'off':!replayTopologySupported?'unsupported':!e.cacheValid?'missing-cache':replayHold?'stock-yield':replayDrive?'drive-hold':replayGear?'stalk-yield':'replaying';
-    return {...s,...e,prereq,restore:serviceSettings.chinaRestore,topologySupported:replayTopologySupported,nowMs,state,windowActive,windowDone:!!replayEndReason,armReason:replayArmReason,endReason:replayEndReason,windows:replayWindows,asleep:false,wakeCount:0,wakeRearms:0,stockRx:replayHold?1:0,stockMs:0,burst:replayFail?1:0,replayOk:0,replayFail:Number(replayFail),replayBusy:0,lockBusy:0,queueBusy:0,gateReject:0,yielded:Number(replayHold),firstReplayMs:0,echoOk:0,echoMissStreak:Number(replayFail),echoStockSkip:Number(replayHold),echoMutexBusy:0,echoGateReject:0,echoQueueFull:0,echoFail:Number(replayFail),echoAgeMs:null,driveSeen:windowActive&&replayDrive,stalkCount:Number(replayDrive||replayGear),stalkYield:Number(replayGear),driveSkip:Number(replayDrive),powerOnBoot:true,resetReason:1,taskStartMs:0,bootDeferMs:2000,priorityHoldEnabled:true,priorityHold,canBBoosted:priorityHold,logCap:64,log:replayEvents.slice()};
+     return {...s,...e,prereq,restore:serviceSettings.chinaRestore,topologySupported:replayTopologySupported,nowMs,state,gateState:replayModuleCancelled?'module-disabled':'ready',windowActive:windowActive&&!replayModuleCancelled,windowDone:!!replayEndReason,armReason:replayArmReason,endReason:replayEndReason,windows:replayWindows,asleep:false,wakeCount:0,wakeRearms:0,stockRx:replayHold?1:0,stockMs:0,burst:replayFail&&(!replayModuleCancelled||replayHadActivity)?1:0,replayOk:0,replayFail:Number(replayFail&&(!replayModuleCancelled||replayHadActivity)),replayBusy:0,lockBusy:0,queueBusy:0,gateReject:Number(replayModuleCancelled),yielded:Number(replayHold),firstReplayMs:0,echoOk:0,echoMissStreak:Number(replayFail&&(!replayModuleCancelled||replayHadActivity)),echoStockSkip:Number(replayHold),echoMutexBusy:0,echoGateReject:0,echoQueueFull:0,echoFail:Number(replayFail&&(!replayModuleCancelled||replayHadActivity)),echoAgeMs:null,driveSeen:windowActive&&replayDrive,stalkCount:Number(replayDrive||replayGear),stalkYield:Number(replayGear),driveSkip:Number(replayDrive),powerOnBoot:true,resetReason:1,taskStartMs:0,bootDeferMs:2000,priorityHoldEnabled:true,priorityHold,canBBoosted:priorityHold,logCap:64,log:replayEvents.slice()};
   }
   function serviceStats(){
     const b=serviceSettings.canBoot;
@@ -1030,6 +1043,9 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
         try{localStorage.setItem(moduleKey,next?'1':'0');}catch(_){return error('module control persistence failed',500);}
         simulatedPreheat();
         moduleEnabled=next;
+        if(next&&!boot331ModuleCancelled)boot331HadActivity=true;
+        observe331ModuleGate();
+        observeReplayModuleGate();
         settleDoorRequest();
         window.dispatchEvent?.(new Event('p4-preview-module-change'));
       }
@@ -1109,35 +1125,39 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     if(path.startsWith('/api/smartshift/')){if(path.endsWith('/update')){for(const [key,value] of params){if(key==='enabled')smartshift.executionEnabled=value==='1';else if(key==='protocol')smartshift.protocol=value;else{const map={maxKph:'maxSpeedKph',hardCutKph:'hardCutSpeedKph',pDeg:'parkConfirmDeg',drDeg:'driveReverseConfirmDeg',obstacleDeg:'obstacleConfirmDeg',obstacleCm:'obstacleThresholdCm'};smartshift.config[map[key]||key]=['requireSeatbelt','requireSteering','steeringFallback','parkSteeringFallback'].includes(key)?value==='1':Number(value);}}smartshift.state=smartshift.executionEnabled?'IDLE':'DISABLED';smartshift.reason=smartshift.executionEnabled?'TemplateNotReady':'Disabled';saveSimulation();}return send(smartshift);}
 
     if(path==='/api/system/reinit-can')return send(serviceReinit());
-    if(editionPreview&&path==='/api/researchcapture/stats'&&query.get('preview331Blocked')==='1')
+    if(editionPreview&&path==='/api/researchcapture/stats'&&(query.get('preview331Blocked')==='1'||boot331ModuleCancelled))
       return send({capturing:false,samples:1,capacity:100,state:'DONE',continuous:true});
     if(editionPreview&&path==='/api/researchcapture/recent'&&params.get('cursor')){
-      const blocked=query.get('preview331Blocked')==='1',cursor=blocked?'1.1.1':'1.1.0';
+      const blocked=query.get('preview331Blocked')==='1'||boot331ModuleCancelled,cursor=boot331ModuleCancelled?'1.1.2':blocked?'1.1.1':'1.1.0';
       if(params.get('cursor')===cursor)return send({cursor,rows:[]});
-      return send({cursor,reset:true,rows:blocked?[['00:00:01.600','CAN 2','blocked',0x331,null,0,'','admission-closed']]:[]});
+      return send({cursor,reset:true,rows:blocked?[['00:00:01.600','CAN 2','blocked',0x331,null,0,'',boot331ModuleCancelled?'module-disabled':'admission-closed']]:[]});
     }
-    if(editionPreview&&path==='/api/researchcapture/recent'&&query.get('preview331Blocked')==='1')
+    if(editionPreview&&path==='/api/researchcapture/recent'&&(query.get('preview331Blocked')==='1'||boot331ModuleCancelled))
       return send({rows:[{time:'00:00:01.600',timeMs:1600,bus:'CAN 2',source:'TX',txStatus:'blocked',
-        txReason:'admission-closed',id:0x331,mux:null,dlc:0,data:''}]});
+        txReason:boot331ModuleCancelled?'module-disabled':'admission-closed',id:0x331,mux:null,dlc:0,data:''}]});
     if(editionPreview&&path==='/api/eap-norestart/stats'){
       // Explicit diagnostic fixtures; offline previews do not observe real CAN traffic.
       const bootAgeMs=Number(query.get('previewBootAgeMs')||0),bootScenario=query.get('previewBoot331')||'waiting';
       const waiting=['waiting','sleep'].includes(bootScenario);
       const timedOut=bootScenario==='limit'||bootAgeMs>=10000;
       const bootRan=can331.bootReplay&&!waiting;
-      const pending=bootRan&&['pending','wake'].includes(bootScenario)&&!timedOut;
+      const cancelled=bootRan&&boot331ModuleCancelled;
+      const bootOk=bootRan&&(!cancelled||boot331HadActivity)?32:0;
+      const bootFail=bootRan&&(!cancelled||boot331HadActivity)?1:0;
+      const bootAttempts=bootOk+bootFail;
+      const pending=bootRan&&['pending','wake'].includes(bootScenario)&&!timedOut&&!cancelled;
       const ended=bootRan&&!pending,stockSeen=ended&&bootScenario==='stock'&&!timedOut;
-      const endReason=!ended?0:timedOut?2:bootScenario==='quiet'?4:bootScenario==='interrupted'?5:1;
+      const endReason=!ended?0:cancelled?6:timedOut?2:bootScenario==='quiet'?4:bootScenario==='interrupted'?5:1;
       const cycle=bootRan?(bootScenario==='wake'?2:1):0;
       const bootTailPeriodMs=50;
       return send({...can331,prereq:features.banned&&features.tlsscRestore,
         cacheValid:true,cacheHex:'120000000000',stockRx:stockSeen?20:0,
         bootFirstStockSeen:stockSeen,bootFirstStockMs:stockSeen?1200:0,
-        bootEnded:ended,bootEndMs:ended?(timedOut?10000:bootScenario==='quiet'?1500:1300):0,
-        bootEndReason:endReason,bootEndOk:ended?32:0,
-        bootEndFail:ended?1:0,bootEndAttempts:ended?33:0,
-        blocked331:Array.from({length:13},(_,i)=>query.get('preview331Blocked')==='1'&&[5,6,12].includes(i)?[i+1,1600]:[0,0]),
-        bootOk:bootRan?32:0,bootFail:bootRan?1:0,bootAttempts:bootRan?33:0,
+         bootEnded:ended,bootEndMs:ended?(cancelled?1600:timedOut?10000:bootScenario==='quiet'?1500:1300):0,
+         bootEndReason:endReason,bootEndOk:ended?bootOk:0,
+         bootEndFail:ended?bootFail:0,bootEndAttempts:ended?bootAttempts:0,
+         blocked331:Array.from({length:14},(_,i)=>i===13&&cancelled?[1,1600]:query.get('preview331Blocked')==='1'&&[5,6,12].includes(i)?[i+1,1600]:[0,0]),
+         bootOk,bootFail,bootAttempts,
         bootTailActive:pending,bootAttemptLimit:0,bootWindowLimitMs:10000,
         bootTailPeriodMs,bootTailRateHz:1000/bootTailPeriodMs,bootPrimeDone:bootRan,
         bootCycle:cycle,bootArmReason:cycle===2?2:cycle===1?1:0,
@@ -3492,7 +3512,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     const reasons=['功能未开启','车型或总线路由不支持','维护模式','权益等级已改变','CAN 代次已改变',
       '非召唤发送准入关闭（队列限流）','驻车 500 ms 限流','定时补发槽位不足',
       '管理或 USB 发送暂停','发送互斥锁忙','CAN 未就绪','恢复后接收新鲜度未齐',
-      '驱动拒绝或队列已满'];
+      '驱动拒绝或队列已满','模块已关闭，未发送；本轮 0x331 后续重试已取消'];
     if(Array.isArray(s.blocked331))s.blocked331.forEach((row,i)=>{
       if(i<2)return; // Do not display disabled-feature or unsupported-route events.
       if(!Array.isArray(row)||!Number.isFinite(row[0]))return;
@@ -3509,7 +3529,8 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
           s.bootEndReason === 2 ? '上电补发 10 秒窗口到期' :
           s.bootEndReason === 3 ? '开关变更，任务已取消' :
           s.bootEndReason === 4 ? 'CAN B 静默 1.5 秒，任务已停止' :
-          s.bootEndReason === 5 ? '维护、暂停或恢复中断，等待下次真实唤醒' : '上电补发任务已结束') +
+          s.bootEndReason === 5 ? '维护、暂停或恢复中断，等待下次真实唤醒' :
+          s.bootEndReason === 6 ? '模块已关闭，未发送；本轮 0x331 后续重试已取消' : '上电补发任务已结束') +
         ' · 成功入队 ' + s.bootEndOk + ' 帧 · 失败 ' + s.bootEndFail +
         ' 次 · 总尝试 ' + s.bootEndAttempts + ' 次（入队不代表总线发送完成）');
     }
@@ -5075,7 +5096,7 @@ async function refreshMoreAll() {
       const row = recent[count - 1 - i];
       const tr = nodes[i];
       const direction = row.source === 'TX'
-        ? (row.txStatus === 'queued' ? 'TX' : row.txStatus === 'blocked' ? 'TX · 拦截：'+row.txReason : row.txStatus === 'rejected' ? 'TX · 入队失败：'+(row.txReason||'enqueue-failed') : 'TX · 入队结果未知') : row.source;
+        ? (row.txReason === 'module-disabled' ? 'TX · 模块已关闭，未发送' : row.txStatus === 'queued' ? 'TX' : row.txStatus === 'blocked' ? 'TX · 拦截：'+row.txReason : row.txStatus === 'rejected' ? 'TX · 入队失败：'+(row.txReason||'enqueue-failed') : 'TX · 入队结果未知') : row.source;
       const values = [row.time || '—', row.bus, direction, '0x' + Number(row.id).toString(16).toUpperCase().padStart(3, '0'), row.mux == null ? '—' : row.mux, row.dlc, row.data];
       values.forEach((value, col) => {
         const td = tr.children[col];
