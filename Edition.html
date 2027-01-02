@@ -1868,9 +1868,13 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
           fastBootHit:false,snapshotReady:false,bootCanUs:7800,bootPrimeUs:9300,bootPrimeOk:true,
           bootFullSetupUs:1240000,resetReasonCode:5,resetReasonName:'中断看门狗超时',resetSeverity:2,
           bootCount:12,uptimeSec:3180,freeHeapKb:234,totalHeapKb:320,minFreeHeapKb:143,psramFreeKb:28672,
+          coreDump:localStorage.getItem('previewEditionBoardCleared')==='1'?undefined:
+            {valid:true,task:'demoTask',cause:5,tval:0,pc:1207964212,ra:1207964480,elf:'12345678'},
           logPersisted:true,records:localStorage.getItem('previewEditionBoardCleared')==='1'?[]:[{
             bootUnix:0,seq:12,reasonCode:5,reason:'中断看门狗超时',severity:2,fastBoot:false,primeOk:true,
             canMs:7.8,primeMs:9.3,prevValid:true,prevUptimeSec:825,prevTempC:45,prevHeapKb:190,curHeapKb:241,
+            prevMinHeapKb:113,prevLargestKb:72,prevWebStage:5,prevBleStage:2,prevCanA:'RECEIVE',prevCanB:'PROCESS',
+            stackBytes:{'CAN A':1836,'CAN B':2048,Web:1120,BLE:1732,WS:1496,灯光:732,换挡:3080,'CAN 主管':984,'Web 守护':692},
             tickSkewMs:-296,webStage:5},{bootUnix:1704070800,seq:11,reasonCode:3,reason:'Hosted 启动超时（守护重启）',
             severity:1,fastBoot:false,primeOk:false,canMs:7.8,primeMs:null,prevValid:true,prevUptimeSec:36,
             prevTempC:42,prevHeapKb:200,curHeapKb:241},{
@@ -2991,6 +2995,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     <div class="card">
       <div class="cardHead"><div><h2>重启黑匣子</h2><p class="sub">保存重启原因及重启前的运行时长、温度和内存快照</p></div><button id="boardClear" class="btn danger" type="button" disabled>清空记录</button></div>
       <p class="note" id="boardStatus" role="status">最近 12 次重启 · 每 2 秒采样</p>
+      <p class="note" id="boardDump" hidden style="overflow-wrap:anywhere"></p>
       <div id="boardRecords"></div>
     </div>
     <div class="card healthConnection">
@@ -6520,6 +6525,19 @@ function pwrConfigComplete(s){
     txt('boardPrime', d.bootPrimeOk ? ms(d.bootPrimeUs) : '未入队');
     txt('boardSetup', ms(d.bootFullSetupUs));
     txt('boardStatus', d.logPersisted ? '最近 12 次重启 · 每 2 秒采样' : '记录未持久化，请检查存储');
+    const dump = d.coreDump, dumpNode = $('boardDump');
+    dumpNode.hidden = !dump;
+    dumpNode.textContent = '';
+    if (dump) {
+      const hex = v => '0x' + v.toString(16).toUpperCase().padStart(8,'0');
+      const causes = {1:'取指访问异常',2:'非法指令',3:'断点',4:'读取地址未对齐',5:'读取访问异常',6:'写入地址未对齐',7:'写入访问异常'};
+      dumpNode.textContent = !dump.valid ? '未检测到有效 Core Dump' : 'Flash 中的 Core Dump 有效，未绑定重启序号';
+      if (dump.valid && [dump.pc,dump.ra,dump.cause,dump.tval].every(Number.isInteger)) {
+        dumpNode.textContent += ' · 任务 ' + (dump.task || '未知') + ' · ' + (causes[dump.cause] || '异常') +
+          '（mcause ' + hex(dump.cause) + '） · mtval ' + hex(dump.tval) +
+          ' · PC ' + hex(dump.pc) + ' · RA ' + hex(dump.ra) + (dump.elf ? ' · ELF ' + dump.elf : '');
+      }
+    }
     const list = $('boardRecords');
     list.replaceChildren();
     if (!d.records.length) list.textContent = '暂无重启记录';
@@ -6572,7 +6590,25 @@ function pwrConfigComplete(s){
         const snapshot = document.createElement('span');
         snapshot.className = 'hint';
         snapshot.textContent = '重启前：' + temp(r.prevTempC) + ' · 空闲堆 ' + r.prevHeapKb + ' KB';
+        if (Number.isInteger(r.prevMinHeapKb) && Number.isInteger(r.prevLargestKb))
+          snapshot.textContent += ' · 最低空闲堆 ' + r.prevMinHeapKb + ' KB · 最大连续块 ' + r.prevLargestKb + ' KB';
         label.append(snapshot);
+        if (r.stackBytes) {
+          const stacks = Object.entries(r.stackBytes).filter(([,v]) => Number.isInteger(v) && v >= 0);
+          if (stacks.length) {
+            const line = document.createElement('span');
+            line.className = 'hint';
+            line.textContent = '最低剩余栈（字节）：' + stacks.map(([k,v]) => k + ' ' + v).join(' · ');
+            label.append(line);
+          }
+          const stages = document.createElement('span');
+          stages.className = 'hint';
+          const web = ['启动','空闲','HTTP','监听 / 持久化 / BLE','时长 / Wi-Fi','DHCP / WebSocket'];
+          const ble = ['未就绪','初始化中','已初始化','初始化失败'];
+          stages.textContent = '上次采样：Web ' + (web[r.prevWebStage] || '未知') + ' · BLE ' +
+            (ble[r.prevBleStage] || '未知') + ' · CAN A ' + (r.prevCanA || '未知') + ' · CAN B ' + (r.prevCanB || '未知');
+          label.append(stages);
+        }
       }
       label.append(hint);
       row.append(label);

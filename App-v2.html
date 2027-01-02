@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- P4CAN-v1:1798645911:23QuwyEHkzDhIGQ/W3+hhVEpFy4adrsQCojkA4YUFdlfvasjkQXAhBhHkic2RjSRusZdXVxvjp3hlZxoHJ7QAw== -->
+<!-- P4CAN-v1:1798884779:8RAdslJKyydIn62y55wzaJNaBhq48cnMQrl5Wqcn8ikdnZLUvOTgYwZ1u5tFym3ZVViqILoF594WXv6hJ4n5Aw== -->
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="web-build" content="1798645911">
+<meta name="web-build" content="1798884779">
 <meta name="web-version" content="2.0.1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-as15MDDTcMPSP8efMYg/7fpPBin2cDJyD08XnMFeECE='; base-uri 'none'; form-action 'none'">
-<meta id="uiVersion" name="ui-version" content="53d25868d0414d83">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-NoVCtWz78KWiuCPj1iqJYXTyIe9tl3F2PsS+kF3jLR0='; base-uri 'none'; form-action 'none'">
+<meta id="uiVersion" name="ui-version" content="cac67585471a4d3d">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1839,6 +1839,7 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
     <div class="card">
       <div class="cardHead"><div><h2>重启黑匣子</h2><p class="sub">保存重启原因及重启前的运行时长、温度和内存快照</p></div><button id="boardClear" class="btn danger" type="button" disabled>清空记录</button></div>
       <p class="note" id="boardStatus" role="status">最近 12 次重启 · 每 2 秒采样</p>
+      <p class="note" id="boardDump" hidden style="overflow-wrap:anywhere"></p>
       <div id="boardRecords"></div>
     </div>
   </section>
@@ -5202,6 +5203,19 @@ function pwrConfigComplete(s){
     txt('boardPrime', d.bootPrimeOk ? ms(d.bootPrimeUs) : '未入队');
     txt('boardSetup', ms(d.bootFullSetupUs));
     txt('boardStatus', d.logPersisted ? '最近 12 次重启 · 每 2 秒采样' : '记录未持久化，请检查存储');
+    const dump = d.coreDump, dumpNode = $('boardDump');
+    dumpNode.hidden = !dump;
+    dumpNode.textContent = '';
+    if (dump) {
+      const hex = v => '0x' + v.toString(16).toUpperCase().padStart(8,'0');
+      const causes = {1:'取指访问异常',2:'非法指令',3:'断点',4:'读取地址未对齐',5:'读取访问异常',6:'写入地址未对齐',7:'写入访问异常'};
+      dumpNode.textContent = !dump.valid ? '未检测到有效 Core Dump' : 'Flash 中的 Core Dump 有效，未绑定重启序号';
+      if (dump.valid && [dump.pc,dump.ra,dump.cause,dump.tval].every(Number.isInteger)) {
+        dumpNode.textContent += ' · 任务 ' + (dump.task || '未知') + ' · ' + (causes[dump.cause] || '异常') +
+          '（mcause ' + hex(dump.cause) + '） · mtval ' + hex(dump.tval) +
+          ' · PC ' + hex(dump.pc) + ' · RA ' + hex(dump.ra) + (dump.elf ? ' · ELF ' + dump.elf : '');
+      }
+    }
     const list = $('boardRecords');
     list.replaceChildren();
     if (!d.records.length) list.textContent = '暂无重启记录';
@@ -5254,7 +5268,25 @@ function pwrConfigComplete(s){
         const snapshot = document.createElement('span');
         snapshot.className = 'hint';
         snapshot.textContent = '重启前：' + temp(r.prevTempC) + ' · 空闲堆 ' + r.prevHeapKb + ' KB';
+        if (Number.isInteger(r.prevMinHeapKb) && Number.isInteger(r.prevLargestKb))
+          snapshot.textContent += ' · 最低空闲堆 ' + r.prevMinHeapKb + ' KB · 最大连续块 ' + r.prevLargestKb + ' KB';
         label.append(snapshot);
+        if (r.stackBytes) {
+          const stacks = Object.entries(r.stackBytes).filter(([,v]) => Number.isInteger(v) && v >= 0);
+          if (stacks.length) {
+            const line = document.createElement('span');
+            line.className = 'hint';
+            line.textContent = '最低剩余栈（字节）：' + stacks.map(([k,v]) => k + ' ' + v).join(' · ');
+            label.append(line);
+          }
+          const stages = document.createElement('span');
+          stages.className = 'hint';
+          const web = ['启动','空闲','HTTP','监听 / 持久化 / BLE','时长 / Wi-Fi','DHCP / WebSocket'];
+          const ble = ['未就绪','初始化中','已初始化','初始化失败'];
+          stages.textContent = '上次采样：Web ' + (web[r.prevWebStage] || '未知') + ' · BLE ' +
+            (ble[r.prevBleStage] || '未知') + ' · CAN A ' + (r.prevCanA || '未知') + ' · CAN B ' + (r.prevCanB || '未知');
+          label.append(stages);
+        }
       }
       label.append(hint);
       row.append(label);
