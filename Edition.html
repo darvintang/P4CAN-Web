@@ -1857,12 +1857,21 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
         doorSettings.enabled=searchParams.get('enabled')==='1';
         doorSettings.mask=Number(searchParams.get('mask'));
         return json({ok:true});
+      case '/api/ultra/board/core.bin': {
+        if(!editionPreview)return demoFetch(input,init);
+        if(init?.method && init.method!=='GET')return new Response('',{status:405});
+        if(localStorage.getItem('previewEditionBoardCleared')==='1')
+          return new Response('未检测到有效 Core Dump',{status:404});
+        const sample='P4CAN simulated Core Dump (preview only)';
+        return new Response(sample,{headers:{'Content-Type':'application/octet-stream','Content-Length':String(sample.length)}});
+      }
       case '/api/ultra/board/stats':
       case '/api/ultra/board/clear':
         if(!editionPreview)return demoFetch(input,init);
         if(pathname.endsWith('/clear')&&init?.method!=='POST')return json({error:'method-not-allowed'},405);
         if(pathname.endsWith('/clear'))localStorage.setItem('previewEditionBoardCleared','1');
-        return json({ok:true,tempValid:previewTempValid,chipTempC:previewTempValid?temperature:null,
+        return json({ok:true,fwVersion:'V3.29.3-'+wifi.hostedChip+'v3 (simulation)',buildTime:'Dec 23 2026 12:00:00',
+          chipModel:'ESP32-P4',tempValid:previewTempValid,chipTempC:previewTempValid?temperature:null,
           chipPeakC:previewTempValid?Math.max(temperature,46.2):null,cpuUsagePct:previewCpu,
           thermalLevel:temperature>=85?2:temperature>=70?1:0,tempRange:'-10..80°C',
           fastBootHit:false,snapshotReady:false,bootCanUs:7800,bootPrimeUs:9300,bootPrimeOk:true,
@@ -2996,6 +3005,11 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       <div class="cardHead"><div><h2>重启黑匣子</h2><p class="sub">保存重启原因及重启前的运行时长、温度和内存快照</p></div><button id="boardClear" class="btn danger" type="button" disabled>清空记录</button></div>
       <p class="note" id="boardStatus" role="status">最近 12 次重启 · 每 2 秒采样</p>
       <p class="note" id="boardDump" hidden style="overflow-wrap:anywhere"></p>
+      <div id="boardExports" style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="boardReport" type="button" disabled>导出诊断报告 JSON</button>
+        <button class="btn" id="boardBinary" type="button" disabled>下载 Core Dump .bin</button>
+      </div>
+      <p class="note">预览仅下载模拟样本，无法用于 ELF 解析。</p>
       <div id="boardRecords"></div>
     </div>
     <div class="card healthConnection">
@@ -6526,6 +6540,8 @@ function pwrConfigComplete(s){
     txt('boardSetup', ms(d.bootFullSetupUs));
     txt('boardStatus', d.logPersisted ? '最近 12 次重启 · 每 2 秒采样' : '记录未持久化，请检查存储');
     const dump = d.coreDump, dumpNode = $('boardDump');
+    $('boardReport').disabled = false;
+    $('boardBinary').disabled = !dump?.valid || !!$('boardBinary').dataset.busy;
     dumpNode.hidden = !dump;
     dumpNode.textContent = '';
     if (dump) {
@@ -7012,6 +7028,42 @@ function pwrConfigComplete(s){
       if (alias !== null) saveRemote('save',{address:remoteLearn.address,keys:pending,alias});
     };
     $('openAbout').onclick = () => showPage('p-about');
+    $('boardReport').onclick = async () => {
+      try {
+        const report = await jget('/api/ultra/board/stats');
+        if (!Array.isArray(report.records)) throw new Error('诊断数据不完整');
+        const blob = new Blob([JSON.stringify(report, null, 2)], {type:'application/json'});
+        saveBoardFile(blob, 'Diagnostics.json');
+      } catch (e) { toast('导出失败：' + errText(e), true); }
+    };
+    $('boardBinary').onclick = async function () {
+      this.disabled = true;
+      this.dataset.busy = '1';
+      this.textContent = '下载中…';
+      try {
+        const response = await fetch('/api/ultra/board/core.bin');
+        if (!response.ok) throw new Error(await response.text() || 'HTTP ' + response.status);
+        const blob = await response.blob();
+        if (blob.type !== 'application/octet-stream' || !blob.size ||
+            blob.size !== Number(response.headers.get('Content-Length'))) throw new Error('转储数据不完整');
+        saveBoardFile(blob, 'CoreDump.bin');
+      } catch (e) { toast('下载失败：' + errText(e), true); }
+      finally {
+        delete this.dataset.busy;
+        this.textContent = '下载 Core Dump .bin';
+        refreshBoard();
+      }
+    };
+    function saveBoardFile(blob, name) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'P4CAN-' + Date.now() + '-' + name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 3000);
+      toast('文件已生成，请查看浏览器下载列表');
+    }
     $('boardSection').onchange = () => {
       $('boardDetail').hidden = !$('boardSection').value;
       txt('boardDetail', '等待读取');
