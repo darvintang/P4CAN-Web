@@ -808,7 +808,16 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   };
   const model=[1,2,3,4,5].includes(requestedModel)?requestedModel:3;
   const hostedChip=query.get('previewRadio')==='C5'?'C5':'C6';
-  const wifi={ok:true,hostedChip,hostedSlaveVersion:'2.12.13',ssid:'T2CAN-DEMO',ip:'100.100.0.1',passwordIsDefault:false,power:100,powerConfirmed:true,wifi6:true,wifi6Active:true,wifi5g:hostedChip==='C5',wifi5gActive:hostedChip==='C5'};
+  const gatewayKey=editionPreview?'p4canEditionDhcpGateway':'p4canUniversalDhcpGateway';
+  function applyGateway(target,params){
+    if(!params.has('dhcpGateway'))return;
+    const value=params.get('dhcpGateway');
+    if(value!=='0'&&value!=='1')return new Response(JSON.stringify({ok:false,error:editionPreview?'invalid radio settings':'Invalid DHCP gateway setting'}),{status:400});
+    try{localStorage.setItem(gatewayKey,value);}
+    catch(e){return new Response(JSON.stringify({ok:false,error:'NVS write failed'}),{status:500});}
+    target.dhcpGateway=value==='1';
+  }
+  const wifi={ok:true,hostedChip,hostedSlaveVersion:'2.12.13',ssid:'T2CAN-DEMO',ip:'100.100.0.1',passwordIsDefault:false,power:100,powerConfirmed:true,dhcpGateway:localStorage.getItem(gatewayKey)!=='0',wifi6:true,wifi6Active:true,wifi5g:hostedChip==='C5',wifi5gActive:hostedChip==='C5'};
   const topology=model===1?1:2; // Internal routing follows the model; all three physical buses are present.
   const turn=topology===3?0:model===4&&Number(query.get('previewTurn'))!==1?2:1;
   const apModes=editionPreview?['OFF','AUTOSTEER','NOA','UNKNOWN','STALE']:['OFF','AUTOSTEER','NOA'];
@@ -817,7 +826,7 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
   const topologyName='BODY + CHASSIS + PARTY';
   const canA=model===1?'PARTY':'BODY',canB=model===1?'BODY':'CHASSIS';
   const nagTorqueSupported=true,nagSupported=nagTorqueSupported,advancedEapSupported=topology!==3,pedalMapSupported=topology!==3;
-  window.__t2PreviewState={model,topology,turn,ap};
+  window.__t2PreviewState={model,topology,turn,ap,applyGateway,dhcpGateway:wifi.dhcpGateway};
   const driverMonitoring={enabled:true,supported:true,active:apActive};
   const nag={enabled:false,ignoreApState:false,method:0,pauseAtZeroSpeed:false,pauseOnTurnSignal:true,mode:7,humanVariant:1,hoRatePct:50,burstMs:300,pauseMs:2000,targetId:0x488,apStateId:0x399,steeringId:0x370,torque:[]};
   const nagStats={torque:0.03,ho:0,injNm:apActive?-0.22:0,injHo:apActive?1:0,rx:90222,txOk:89687,txFail:0,lastTxAgeMs:apActive?15:13900,maxTxGapMs:40,apActive,canAState:1,dasStateValid:true,dasState,dasAgeMs:15,sessionTxOk:18697,lastSkip:'NONE',lastSkipAgeMs:999999,vehicleSpeedValid:true,vehicleSpeedKph:71.2,vehicleSpeedFresh:true,stoppedGate:false,stopCarrierActive:false,humanPhase:apActive?'PEAK':'WAIT',humanMotion:'DRIVING',humanEventType:'HUMAN',humanEventCount:31,humanDirection:-1,humanOutputNm:apActive?-0.22:0,humanCarrier:false,humanSessionAgeMs:18500};
@@ -1111,6 +1120,9 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       return send({ok:true,bluetoothEnabled:true,rebooting:false,bleInitialized:true});
     }
     if(path==='/api/wifi/apply'){
+      for(const [key,value] of new URLSearchParams(init.body))params.set(key,value);
+      const error=applyGateway(wifi,params);
+      if(error)return error;
       for(const key of ['ssid','ip'])if(params.has(key))wifi[key]=params.get(key);
       if(params.has('power'))wifi.power=Number(params.get('power'));
       if(params.has('wifi6'))wifi.wifi6Active=wifi.wifi6=params.get('wifi6')==='1';
@@ -1427,7 +1439,10 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
     renderHazards();
   });
   const netDiag=localStorage.getItem('previewExtDiag')==='1';
-  const wifi = window.__t2PreviewState?.wifi || {wifi6:false,wifi6Active:false,ssid: 'P4-CAN-3000DEMOPACKET', ip: '100.100.0.1', power: 100};
+  const wifi = window.__t2PreviewState?.wifi || {
+    dhcpGateway:window.__t2PreviewState.dhcpGateway,
+    wifi6:false,wifi6Active:false,ssid:'P4-CAN-3000DEMOPACKET',ip:'100.100.0.1',power:100
+  };
   let bluetoothEnabled=true;try{bluetoothEnabled=location.pathname.endsWith('/Edition.html')||JSON.parse(localStorage.getItem('p4canDemoSimulationSettings')||'{}').bluetoothEnabled!==false}catch(e){}
   const remote = {enabled: true, bluetooth: bluetoothEnabled, storage: true, sequence: 0, event: 0, devices: []};
   const editionPreview = location.pathname.endsWith('/Edition.html');
@@ -1921,6 +1936,8 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
           for(const [key,value] of new URLSearchParams(init?.body))searchParams.set(key,value);
           if(searchParams.has('password'))return json({error:'请单独修改管理密码'},400);
         }
+        const gatewayError=window.__t2PreviewState.applyGateway(wifi,searchParams);
+        if(gatewayError)return gatewayError;
         if(searchParams.has('wifi6'))wifi.wifi6=wifi.wifi6Active=searchParams.get('wifi6')==='1';
         for (const key of ['ssid', 'ip', 'power']) {
           if (searchParams.has(key)) wifi[key] = searchParams.get(key);
@@ -2820,6 +2837,8 @@ body:has(#panelFloatingBack:not([hidden])) .page.active{padding-bottom:calc(var(
       </div>
       <div class="row"><label for="apAddress" class="lbl">热点 IPv4<span class="hint">私有或共享地址 · /28</span></label>
         <input type="text" id="apAddress" maxlength="15" inputmode="decimal" style="width:155px"></div>
+      <div class="row"><label for="dhcpGateway" class="lbl">DHCP 下发默认网关<span class="hint">默认开启，重新连接热点后生效</span></label>
+        <select class="select" id="dhcpGateway" disabled><option value="1">开启</option><option value="0">关闭</option></select></div>
       <div class="row"><label for="wifi6" class="lbl">Wi-Fi 6<span class="hint" id="wifi6State"></span></label>
         <select class="select" id="wifi6"><option value="1">开启</option><option value="0">关闭</option></select></div>
       <div class="row" id="bandRow" style="display:none"><label for="wifi5g" class="lbl">热点频段<span class="hint" id="bandState"></span></label>
@@ -5372,6 +5391,8 @@ async function refreshMoreAll() {
     txt('bandState', wifi.wifi5gActive == null ? '' : wifi.wifi5gActive ? '当前 5 GHz' : '当前 2.4 GHz');
     if (!apDirty && wifi.ok) {
       $('apAddress').value = apIpNow;
+      $('dhcpGateway').disabled = typeof wifi.dhcpGateway !== 'boolean';
+      $('dhcpGateway').value = wifi.dhcpGateway ? '1' : '0';
       $('wifi6').value = wifi.wifi6 ? '1' : '0';
       $('wifi5g').value = wifi.wifi5g ? '1' : '0';
     }
@@ -6149,7 +6170,9 @@ function pwrConfigComplete(s){
       if (!S.wifi?.ok) return toast('请等待热点配置加载', true);
       const ipNow = $('apAddress').value.trim();
       const wifi6 = $('wifi6').value, wifi5g = $('wifi5g').value;
-      if (ssid === S.wifi.ssid && ipNow === S.wifi.ip && !!S.wifi.wifi6 === (wifi6 === '1') &&
+      const gateway = $('dhcpGateway');
+      if ((gateway.disabled || S.wifi.dhcpGateway === (gateway.value === '1')) &&
+          ssid === S.wifi.ssid && ipNow === S.wifi.ip && !!S.wifi.wifi6 === (wifi6 === '1') &&
           !!S.wifi.wifi5g === (wifi5g === '1')) return toast('Wi-Fi 设置未变化');
       const ok = await askConfirm({
         title: '应用 Wi-Fi 设置',
@@ -6160,6 +6183,7 @@ function pwrConfigComplete(s){
       apply.dataset.busy = '1';
       try {
         const body = new URLSearchParams({ ssid, ip: ipNow, wifi6 });
+        if (!gateway.disabled) body.set('dhcpGateway', gateway.value);
         if (S.wifi.hostedChip === 'C5') body.set('wifi5g', wifi5g);
         const r = await jpost('/api/wifi/apply', body, true);
         logTx('仅配置', 'Wi-Fi 热点', 'SSID ' + ssid + ' · IP ' + ipNow);
@@ -6252,7 +6276,7 @@ function pwrConfigComplete(s){
       }
     });
 
-    ['apSsid', 'apAddress', 'wifi6', 'wifi5g'].forEach(id => {
+    ['apSsid', 'apAddress', 'dhcpGateway', 'wifi6', 'wifi5g'].forEach(id => {
       const el = $(id);
       if (el) el.addEventListener('input', () => { apDirty = true; });
     });

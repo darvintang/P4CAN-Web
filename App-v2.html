@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- P4CAN-v1:1798884779:8RAdslJKyydIn62y55wzaJNaBhq48cnMQrl5Wqcn8ikdnZLUvOTgYwZ1u5tFym3ZVViqILoF594WXv6hJ4n5Aw== -->
+<!-- P4CAN-v1:1798887893:xxLhP1GVenMh1C9Msxcg+j9BZPlqe6+GucS52S+mU8eEwimOH/KWdGeRC1ikT9PbwWr87SNsYgRrw4RkdAH6Ag== -->
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="web-build" content="1798884779">
+<meta name="web-build" content="1798887893">
 <meta name="web-version" content="2.0.1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-NoVCtWz78KWiuCPj1iqJYXTyIe9tl3F2PsS+kF3jLR0='; base-uri 'none'; form-action 'none'">
-<meta id="uiVersion" name="ui-version" content="cac67585471a4d3d">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-05cecykuk4h1CfLwKt6Qj8gc24wfiHtYQRJAinvYrXE='; base-uri 'none'; form-action 'none'">
+<meta id="uiVersion" name="ui-version" content="69ba0ef284349d61">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1655,6 +1655,8 @@ body:not(.ready) :is(main,.tabbar,#tempUpV),body.ready #bleIntro{display:none}
       </div>
       <div class="row"><label for="apAddress" class="lbl">热点 IPv4<span class="hint">私有或共享地址 · /28</span></label>
         <input type="text" id="apAddress" maxlength="15" inputmode="decimal" style="width:155px"></div>
+      <div class="row"><label for="dhcpGateway" class="lbl">DHCP 下发默认网关<span class="hint">默认开启，重新连接热点后生效</span></label>
+        <select class="select" id="dhcpGateway" disabled><option value="1">开启</option><option value="0">关闭</option></select></div>
       <div class="row"><label for="wifi6" class="lbl">Wi-Fi 6<span class="hint" id="wifi6State"></span></label>
         <select class="select" id="wifi6"><option value="1">开启</option><option value="0">关闭</option></select></div>
       <div class="row" id="bandRow" style="display:none"><label for="wifi5g" class="lbl">热点频段<span class="hint" id="bandState"></span></label>
@@ -4110,6 +4112,8 @@ async function refreshMoreAll() {
     txt('bandState', wifi.wifi5gActive == null ? '' : wifi.wifi5gActive ? '当前 5 GHz' : '当前 2.4 GHz');
     if (!apDirty && wifi.ok) {
       $('apAddress').value = apIpNow;
+      $('dhcpGateway').disabled = typeof wifi.dhcpGateway !== 'boolean';
+      $('dhcpGateway').value = wifi.dhcpGateway ? '1' : '0';
       $('wifi6').value = wifi.wifi6 ? '1' : '0';
       $('wifi5g').value = wifi.wifi5g ? '1' : '0';
     }
@@ -4817,7 +4821,9 @@ function pwrConfigComplete(s){
       if (!S.wifi?.ok) return toast('请等待热点配置加载', true);
       const ipNow = $('apAddress').value.trim();
       const wifi6 = $('wifi6').value, wifi5g = $('wifi5g').value;
-      if (ssid === S.wifi.ssid && ipNow === S.wifi.ip && !!S.wifi.wifi6 === (wifi6 === '1') &&
+      const gateway = $('dhcpGateway');
+      if ((gateway.disabled || S.wifi.dhcpGateway === (gateway.value === '1')) &&
+          ssid === S.wifi.ssid && ipNow === S.wifi.ip && !!S.wifi.wifi6 === (wifi6 === '1') &&
           !!S.wifi.wifi5g === (wifi5g === '1')) return toast('Wi-Fi 设置未变化');
       const ok = await askConfirm({
         title: '应用 Wi-Fi 设置',
@@ -4828,6 +4834,7 @@ function pwrConfigComplete(s){
       apply.dataset.busy = '1';
       try {
         const body = new URLSearchParams({ ssid, ip: ipNow, wifi6 });
+        if (!gateway.disabled) body.set('dhcpGateway', gateway.value);
         if (S.wifi.hostedChip === 'C5') body.set('wifi5g', wifi5g);
         const r = await jpost('/api/wifi/apply', body, true);
         logTx('仅配置', 'Wi-Fi 热点', 'SSID ' + ssid + ' · IP ' + ipNow);
@@ -4918,7 +4925,7 @@ function pwrConfigComplete(s){
       }
     });
 
-    ['apSsid', 'apAddress', 'wifi6', 'wifi5g'].forEach(id => {
+    ['apSsid', 'apAddress', 'dhcpGateway', 'wifi6', 'wifi5g'].forEach(id => {
       const el = $(id);
       if (el) el.addEventListener('input', () => { apDirty = true; });
     });
